@@ -1,0 +1,208 @@
+-- The cookies window: one column per raid group, with who needs a cookie.
+local _, ns = ...
+
+local Style = ns.Style
+local Window = {rows = {}}
+ns.Window = Window
+
+local PAD, HEADER, ROW, GAP, FOOTER = 6, 22, 18, 2, 24
+local COLUMN = 109
+local MIN_COLUMNS = 2
+
+local ROW_LOOKS = {
+    has = {0.16, 0.55, 0.20, 0.45},
+    assumed = {0.16, 0.55, 0.20, 0.15},
+    needs = {0.75, 0.16, 0.13, 0.50},
+    unsure = {1, 1, 1, 0.06},
+    ignored = {0.4, 0.4, 0.42, 0.18},
+}
+
+local STATUS_TEXT = {
+    has = "Has one", assumed = "Probably has one", needs = "Needs one",
+    unsure = "Not sure", ignored = "Ignored",
+}
+
+----------------------------------------------------------------
+-- Right-click menu
+----------------------------------------------------------------
+
+local function openMenu(row)
+    local model, guid = ns.Shown(), row.guid
+    MenuUtil.CreateContextMenu(row, function(_, menu)
+        menu:CreateTitle(row.fullName)
+        if not row.isSelf then
+            for _, status in ipairs({"has", "needs", "unsure"}) do
+                menu:CreateRadio(STATUS_TEXT[status], function()
+                    local member = model.players[guid]
+                    return member ~= nil and member.status == status
+                end, function()
+                    model:SetStatus(guid, status, time())
+                    ns.Refresh()
+                    return MenuResponse and MenuResponse.CloseAll
+                end)
+            end
+            menu:CreateDivider()
+        end
+        menu:CreateCheckbox("Ignore", function() return model.ignored[guid] ~= nil end, function()
+            model:SetIgnored(guid, model.ignored[guid] == nil)
+            ns.Refresh()
+        end)
+    end)
+end
+
+----------------------------------------------------------------
+-- Rows
+----------------------------------------------------------------
+
+local function createRow(parent)
+    local row = CreateFrame("Button", nil, parent)
+    row:SetSize(COLUMN, ROW)
+    row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    row.fill = row:CreateTexture(nil, "BACKGROUND")
+    row.fill:SetAllPoints()
+    row.role = row:CreateTexture(nil, "ARTWORK")
+    row.role:SetSize(12, 12)
+    row.role:SetPoint("LEFT", 3, 0)
+    row.stone = Style.Stone(row, 13)
+    row.stone:SetPoint("RIGHT", -3, 0)
+    row.mark = Style.Text(row, "GameFontDisableSmall", "CENTER")
+    row.mark:SetPoint("CENTER", row, "RIGHT", -9, 0)
+    row.name = Style.Text(row)
+    row.name:SetPoint("LEFT", 18, 0)
+    row.name:SetPoint("RIGHT", -19, 0)
+    local highlight = row:CreateTexture(nil, "HIGHLIGHT")
+    highlight:SetAllPoints()
+    highlight:SetColorTexture(1, 1, 1, 0.12)
+
+    row:SetScript("OnClick", function(self, button)
+        if button == "RightButton" then
+            openMenu(self)
+        elseif not self.isSelf then
+            ns.ClickRaider(self.guid)
+        end
+    end)
+    row:SetScript("OnEnter", function(self)
+        local lines = {STATUS_TEXT[self.status]}
+        if not self.isSelf then lines[2] = "Click to trade" end
+        lines[#lines + 1] = "Right-click to change"
+        Style.Tooltip(self, self.fullName, lines)
+    end)
+    row:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    return row
+end
+
+local function drawRow(row, data)
+    row.guid, row.isSelf, row.fullName, row.status = data.guid, data.isSelf, data.name, data.status
+    row.online = data.online
+    local status = data.status
+    row.fill:SetColorTexture(unpack(ROW_LOOKS[status]))
+    Style.RoleIcon(row.role, data.role, data.class)
+    row.name:SetText(data.label)
+
+    row.stone:SetShown(status == "has" or status == "assumed" or status == "needs")
+    if status == "needs" then Style.DimStone(row.stone) else Style.TintStone(row.stone, "green") end
+    row.stone:SetAlpha(status == "assumed" and 0.45 or 1)
+    row.mark:SetText(status == "unsure" and "?" or status == "ignored" and "-" or "")
+    if status == "ignored" then
+        row.name:SetTextColor(0.55, 0.55, 0.57)
+    else
+        row.name:SetTextColor(1, 1, 1)
+    end
+end
+
+-- A dim name is too far away to trade, or offline.
+function Window:RefreshRange()
+    if not self.frame or not self.frame:IsShown() then return end
+    for _, row in ipairs(self.rows) do
+        if row:IsShown() then
+            local near = row.online
+            if near and not row.isSelf and not ns.testModel then
+                local member = ns.model.roster[row.guid]
+                near = member ~= nil and ns.Game:InTradeRange(member.unit)
+            end
+            row.name:SetAlpha(near and 1 or 0.5)
+        end
+    end
+end
+
+----------------------------------------------------------------
+-- The window
+----------------------------------------------------------------
+
+function Window:Create()
+    local frame = Style.Panel()
+    self.frame = frame
+    Style.Movable(frame, frame, "window", {"RIGHT", "RIGHT", -260, 60})
+
+    self.stone = Style.Stone(frame, 14)
+    self.stone:SetPoint("TOPLEFT", PAD, -4)
+    self.title = Style.Text(frame, "GameFontNormalSmall")
+    self.title:SetPoint("LEFT", self.stone, "RIGHT", 5, 0)
+    self.title:SetText("Cookies")
+
+    self.collapse = CreateFrame("Button", nil, frame)
+    self.collapse:SetSize(18, 18)
+    self.collapse:SetPoint("TOPRIGHT", -3, -2)
+    self.collapse.bar = self.collapse:CreateTexture(nil, "ARTWORK")
+    self.collapse.bar:SetSize(9, 2)
+    self.collapse.bar:SetPoint("CENTER")
+    self.collapse.bar:SetColorTexture(0.8, 0.8, 0.8, 1)
+    self.collapse:SetScript("OnClick", function() ns.SetView("icon") end)
+    self.collapse:SetScript("OnEnter", function(button) Style.Tooltip(button, "Shrink to the mini icon", {}) end)
+    self.collapse:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+    self.count = Style.Text(frame, "GameFontHighlightSmall", "RIGHT")
+    self.count:SetPoint("RIGHT", self.collapse, "LEFT", -4, 0)
+
+    self.everyone = Style.Button(frame, "Everyone has one", COLUMN, function()
+        ns.Shown():EveryoneHasOne(time())
+        ns.Refresh()
+    end)
+    self.everyone:SetPoint("BOTTOMLEFT", PAD, 4)
+    self.clear = Style.Button(frame, "Clear", COLUMN, function()
+        ns.Shown():Clear(time())
+        ns.Refresh()
+    end)
+    self.clear:SetPoint("BOTTOMRIGHT", -PAD, 4)
+    frame:Hide()
+end
+
+function Window:Refresh()
+    local model = ns.Shown()
+    local groups, summary = model:Groups(), model:Summary()
+    local used, tallest = 0, 1
+    for column, group in ipairs(groups) do
+        tallest = math.max(tallest, #group)
+        for index, data in ipairs(group) do
+            used = used + 1
+            local row = self.rows[used] or createRow(self.frame)
+            self.rows[used] = row
+            row:ClearAllPoints()
+            row:SetPoint("TOPLEFT", PAD + (column - 1) * (COLUMN + GAP),
+                -(HEADER + (index - 1) * (ROW + GAP)))
+            drawRow(row, data)
+            row:Show()
+        end
+    end
+    for index = used + 1, #self.rows do self.rows[index]:Hide() end
+
+    local columns = math.max(MIN_COLUMNS, #groups)
+    self.frame:SetSize(PAD * 2 + columns * COLUMN + (columns - 1) * GAP,
+        HEADER + tallest * (ROW + GAP) + FOOTER + 2)
+
+    Style.TintStone(self.stone, summary.color)
+    local problem = not ns.testModel and ns.Game:MeterProblem()
+    if ns.testModel then
+        self.title:SetText("Cookies (test)")
+    else
+        self.title:SetText("Cookies")
+    end
+    if problem then
+        self.count:SetText("|cffff5040Damage meter off|r")
+    elseif summary.count == 0 then
+        self.count:SetText(model.armed and "All set" or "")
+    else
+        self.count:SetText(summary.count .. (summary.count == 1 and " needs one" or " need one"))
+    end
+    self:RefreshRange()
+end

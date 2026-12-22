@@ -1,0 +1,9 @@
+# WoW saved data holds other players' names
+WTF/
+SavedVariables/
+*.lua.bak
+
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

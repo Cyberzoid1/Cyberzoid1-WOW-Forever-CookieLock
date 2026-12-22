@@ -1,0 +1,316 @@
+-- The whole addon, loaded into a stand-in for WoW and taken through a raid.
+local T = ...
+local test, equal = T.test, T.equal
+
+local Fake = assert(loadfile(T.root .. "tests/fake_game.lua"))()
+local STONE = 19012
+
+local function raid()
+    return {
+        {"me", "Nix", "Ember", "WARLOCK", "DAMAGER", 1}, {"tank", "Korva", "Stone", "WARRIOR", "TANK", 1},
+        {"heal", "Tilly", "Marsh", "PRIEST", "HEALER", 1}, {"dps", "Dunmore", "Vale", "ROGUE", "DAMAGER", 2},
+        {"none", "Maple", "Reed", "DRUID", nil, 2},
+    }
+end
+
+local function start(saved, meter) return Fake.Start(T, raid(), saved, meter) end
+
+local function press(world, button)
+    world.click(world.ns.Window[button])
+end
+
+local function rowFor(world, guid)
+    for _, row in ipairs(world.ns.Window.rows) do
+        if row.guid == guid and row.shown then return row end
+    end
+end
+
+T.area = "In a raid"
+
+test("starts as a gray mini icon, with settings in place", function()
+    local world = start()
+    equal(world.ns.MiniIcon.frame.shown, true)
+    equal(world.ns.Window.frame.shown, false)
+    equal(world.ns.Shown():Summary().color, "gray")
+    equal(world.settingsRegistered, true)
+end)
+
+test("a pull, a red tank, a trade, a green tank", function()
+    local world = start()
+    world.click(world.ns.MiniIcon.frame)
+    equal(world.ns.Window.frame.shown, true)
+    press(world, "everyone")
+    world.pull(1, {tank = 1200})
+    equal(world.ns.model:Status("tank"), "assumed", "nothing is read right away")
+    world.wait(5)
+    equal(world.ns.model:Status("tank"), "needs")
+    equal(world.ns.Window.count.text, "1 needs one")
+    equal(world.ns.MiniIcon.count.text, "1")
+
+    world.click(rowFor(world, "tank"))
+    equal(world.trades[1], "tank")
+    world.trade("tank", {STONE}, "UI_INFO_MESSAGE", "Trade complete.")
+    equal(world.ns.model:Status("tank"), "has")
+    equal(world.ns.Window.count.text, "All set")
+end)
+
+test("everything hides in a fight and comes back the same", function()
+    local world = start()
+    world.slash("")
+    world.lockdown = true
+    world.fire("PLAYER_REGEN_DISABLED")
+    equal(world.ns.Window.frame.shown, false)
+    equal(world.ns.MiniIcon.frame.shown, false)
+    world.lockdown = false
+    world.fire("PLAYER_REGEN_ENABLED")
+    equal(world.ns.Window.frame.shown, true)
+end)
+
+test("waits while others fight, and while healing is hidden", function()
+    local world = start()
+    press(world, "everyone")
+    world.combat.heal = true
+    world.pull(1, {tank = 1200})
+    world.wait(10)
+    equal(world.ns.model:Status("tank"), "assumed", "the healer is still fighting")
+    world.combat.heal, world.meterHidden = nil, true
+    world.wait(10)
+    equal(world.ns.model:Status("tank"), "assumed", "the healing is hidden")
+    world.meterHidden = false
+    world.wait(5)
+    equal(world.ns.model:Status("tank"), "needs")
+end)
+
+test("hidden names in a fight don't empty the window", function()
+    local world = start()
+    world.namesHidden = true
+    world.fire("GROUP_ROSTER_UPDATE")
+    equal(#world.ns.model.list, 5)
+    world.namesHidden = false
+    world.wait(2)
+    equal(#world.ns.model.list, 5)
+end)
+
+test("a cookie eaten between pulls is picked up", function()
+    local world = start()
+    press(world, "everyone")
+    world.pull(1, {heal = 300})
+    world.wait(5)
+    world.meter[1].uses.dps = 900
+    world.fire("DAMAGE_METER_COMBAT_SESSION_UPDATED", 2, 1)
+    world.wait(5)
+    equal(world.ns.model:Status("dps"), "needs")
+end)
+
+test("a refused stone counts, and other items make it unclear", function()
+    local world = start()
+    local refusal = world.env.ERR_TRADE_TARGET_MAX_COUNT_EXCEEDED
+    world.trade("tank", {STONE}, "UI_ERROR_MESSAGE", refusal)
+    equal(world.ns.model:Status("tank"), "has")
+    world.trade("heal", {STONE, 777}, "UI_ERROR_MESSAGE", refusal)
+    equal(world.ns.model:Status("heal"), "unsure")
+end)
+
+test("the slots emptying long before the trade completes is fine", function()
+    local world = start()
+    world.tradeWith = "tank"
+    world.fire("TRADE_SHOW")
+    world.tradeSlots = {STONE}
+    world.fire("TRADE_PLAYER_ITEM_CHANGED", 1)
+    world.fire("TRADE_ACCEPT_UPDATE", 1, 0)
+    world.tradeSlots = {}
+    world.fire("TRADE_PLAYER_ITEM_CHANGED", 1)
+    world.wait(5)
+    world.fire("UI_INFO_MESSAGE", 1, "Trade complete.")
+    equal(world.ns.model:Status("tank"), "has")
+end)
+
+test("taking the stone back out before trading doesn't count", function()
+    local world = start()
+    world.tradeWith = "tank"
+    world.fire("TRADE_SHOW")
+    world.tradeSlots = {STONE}
+    world.fire("TRADE_PLAYER_ITEM_CHANGED", 1)
+    world.tradeSlots = {}
+    world.fire("TRADE_PLAYER_ITEM_CHANGED", 1)
+    world.wait(5)
+    world.fire("TRADE_ACCEPT_UPDATE", 1, 1)
+    world.fire("UI_INFO_MESSAGE", 1, "Trade complete.")
+    equal(world.ns.model:Status("tank"), "unsure")
+end)
+
+test("a cancelled trade changes nothing", function()
+    local world = start()
+    world.trade("tank", {STONE}, "UI_INFO_MESSAGE", "Trade cancelled.")
+    equal(world.ns.model:Status("tank"), "unsure")
+end)
+
+test("too far away, offline and in combat give a hint, not a trade", function()
+    local world = start()
+    world.slash("")
+    world.far.tank, world.offline.heal = true, true
+    world.click(rowFor(world, "tank"))
+    world.click(rowFor(world, "heal"))
+    world.lockdown = true
+    world.click(rowFor(world, "dps"))
+    equal(#world.trades, 0)
+end)
+
+test("the right-click menu corrects and ignores", function()
+    local world = start()
+    world.slash("")
+    press(world, "everyone")
+    world.click(rowFor(world, "dps"), "RightButton")
+    local menu = world.menus[1]
+    equal(menu[1].text, "Dunmore Vale")
+    for _, item in ipairs(menu) do
+        if item.text == "Needs one" then item.click() end
+    end
+    equal(world.ns.model:Status("dps"), "needs")
+    for _, item in ipairs(menu) do
+        if item.text == "Ignore" then item.click() end
+    end
+    equal(world.ns.model:Status("dps"), "ignored")
+    world.showIgnored()
+    equal(world.menus[2][2].text, "Dunmore Vale")
+    world.menus[2][2].click()
+    equal(world.ns.model:Status("dps"), "needs")
+end)
+
+test("a ready check opens the window when a tank needs one", function()
+    local world = start()
+    press(world, "everyone")
+    world.fire("READY_CHECK", Fake.HIDDEN, Fake.HIDDEN)
+    equal(world.ns.Window.frame.shown, false)
+    world.ns.model:SetStatus("tank", "needs", world.now)
+    world.fire("READY_CHECK", Fake.HIDDEN, Fake.HIDDEN)
+    equal(world.ns.Window.frame.shown, true)
+end)
+
+test("the window can open by itself after a pull", function()
+    local world = start()
+    world.settings.afterPull("window")
+    press(world, "everyone")
+    world.pull(1, {})
+    world.wait(5)
+    equal(world.ns.Window.frame.shown, false, "nobody needs one")
+    world.pull(2, {dps = 900})
+    world.wait(5)
+    equal(world.ns.Window.frame.shown, true)
+end)
+
+test("a stone sits on the raid frame of whoever needs one", function()
+    local world = start()
+    local unitFrame = world.env.CreateFrame("Button")
+    unitFrame.unit = "raid2"
+    world.env.CompactRaidFrame1 = unitFrame
+    local stones = world.ns.FrameStones.stones
+    world.wait(1)
+    equal(#stones, 0)
+    world.ns.model:SetStatus("tank", "needs", world.now)
+    world.wait(1)
+    equal(stones[1].shown, true)
+    world.click(stones[1])
+    equal(world.ns.Window.frame.shown, true)
+    world.settings.stoneClick("trade")
+    world.click(stones[1])
+    equal(world.trades[1], "tank")
+    world.lockdown = true
+    world.fire("PLAYER_REGEN_DISABLED")
+    equal(stones[1].shown, false)
+end)
+
+test("pulls from before you logged in are left alone", function()
+    local world = start(nil, {[1] = {uses = {tank = 1200}, deaths = {}}})
+    press(world, "everyone")
+    world.wait(5)
+    equal(world.ns.model:Status("tank"), "assumed")
+end)
+
+test("a trade right after the pull isn't mixed up with it", function()
+    local world = start()
+    press(world, "everyone")
+    world.pull(1, {tank = 1200})
+    world.wait(1)
+    -- Pulled again before the first pull was read.
+    world.combat.tank = true
+    world.wait(1)
+    world.trade("tank", {STONE}, "UI_INFO_MESSAGE", "Trade complete.")
+    world.combat.tank = nil
+    world.wait(5)
+    equal(world.ns.model:Status("tank"), "has")
+end)
+
+test("a reload keeps the statuses, the ignores and the pulls already read", function()
+    local world = start()
+    press(world, "everyone")
+    world.pull(1, {tank = 1200})
+    world.wait(5)
+    world.ns.model:SetIgnored("heal", true)
+    world.fire("PLAYER_LOGOUT")
+    local after = start(world.env.CookieLockDB)
+    after.meter = {[1] = {uses = {tank = 1200}, deaths = {}}}
+    after.wait(5)
+    equal(after.ns.model:Status("tank"), "needs")
+    equal(after.ns.model:Status("dps"), "assumed")
+    equal(after.ns.model:Status("heal"), "ignored")
+    equal(#after.ns.model:Report().rows, 0, "the report starts empty")
+end)
+
+test("a switched-off damage meter is pointed out", function()
+    local world = start()
+    world.slash("")
+    world.meterOn = false
+    world.ns.Refresh()
+    world.run()
+    equal(world.ns.Window.count.text:match("Damage meter off") ~= nil, true)
+end)
+
+test("nothing shows outside a group", function()
+    local world = start()
+    world.inRaid = false
+    world.fire("GROUP_ROSTER_UPDATE")
+    equal(world.ns.MiniIcon.frame.shown, false)
+end)
+
+test("test mode never touches the real raid", function()
+    local world = start()
+    world.slash("test")
+    equal(world.ns.Window.frame.shown, true)
+    equal(world.ns.Report.frame.shown, true)
+    equal(world.ns.Window.count.text, "3 need one")
+    world.click(rowFor(world, "Test-2"))
+    equal(world.ns.Window.count.text, "2 need one")
+    equal(#world.trades, 0)
+    press(world, "clear")
+    equal(next(world.ns.db.ignored), nil)
+    world.slash("test")
+    equal(world.ns.Window.frame.shown, false)
+    equal(world.ns.Report.frame.shown, false)
+    equal(world.ns.model:Status("tank"), "unsure")
+end)
+
+test("every command and menu works", function()
+    local world = start()
+    for _, command in ipairs({"report", "settings", "reset", "status", "help", "report"}) do
+        world.slash(command)
+    end
+    equal(world.openedCategory, 7)
+    world.click(world.ns.MiniIcon.frame, "RightButton")
+    equal(world.menus[1][1].text, "Cookie report")
+    world.menus[1][1].click()
+    world.run()
+    equal(world.ns.Report.frame.shown, true)
+end)
+
+test("it has no way to send chat or addon messages", function()
+    for line in io.lines(T.root .. "CookieLock/CookieLock.toc") do
+        local file = line:match("^([%w]+%.lua)")
+        if file then
+            local handle = assert(io.open(T.root .. "CookieLock/" .. file))
+            local code = handle:read("*a")
+            handle:close()
+            equal(code:match("Send%a*Message"), nil, file)
+        end
+    end
+end)

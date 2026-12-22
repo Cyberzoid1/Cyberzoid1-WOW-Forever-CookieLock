@@ -1,0 +1,63 @@
+# CookieLock
+
+Warlock healthstone tracker that shows who needs a new one after each pull and opens the trade with one click. For World of Warcraft: Forever.
+
+**This is a first draft. It has not been run in the game yet, and there is no release.**
+
+## What it does
+
+- Shows your raid in a small window: green has a healthstone (a "cookie"), red needs one.
+- Shrinks to a mini icon that counts who needs one, colored by role: red for a tank or healer, yellow for damage.
+- Marks anyone who needs one on Blizzard's raid and party frames.
+- Click a name to open a trade. Right-click to correct someone or ignore them.
+- Keeps a cookie report for fun: who used theirs, and who died with one. It clears when you reload or log out.
+- Hides in combat, and never sends chat messages.
+
+CookieLock learns from your own trades and from WoW's built-in damage meter, which has to be on. WoW hides combat details from addons during a fight, so the window updates after a pull. It can't see trades made by a second warlock.
+
+## Trying it out
+
+1. Copy the `CookieLock` folder into WoW Forever's `Interface\AddOns` folder.
+2. Restart the game, or type `/reload` if it was already installed.
+3. Type `/cookie test` for a made-up raid. Type it again to stop.
+
+In a real raid, press **Everyone has one** before the first pull.
+
+| Command | What it does |
+| --- | --- |
+| `/cookie` | Opens or shrinks the window |
+| `/cookie test` | Made-up raid on or off |
+| `/cookie report` | Cookie report on or off |
+| `/cookie settings` | Opens the settings (also under Esc, Options, AddOns) |
+| `/cookie reset` | Puts the windows back where they started |
+| `/cookie status` | Shows what the game lets CookieLock see |
+
+Trades work best with an addon that places the stone for you, such as Auto Healthstone Trader. Without one, drag it in. You always press Trade yourself.
+
+## Still to check in the game
+
+- [ ] The windows, icons and settings page load and look right
+- [ ] Other raiders' cookies show up after a pull, inside a raid
+- [ ] Cookies eaten between pulls show up too
+- [ ] Uses and deaths still show up after you die early
+- [ ] Clicking a name opens a trade without targeting them
+- [ ] Auto Healthstone Trader places the stone inside a raid
+- [ ] Raiders have roles set
+- [ ] A second cookie is refused with "Your trade partner has too many of a unique item."
+
+`/cookie status` right after a pull helps with most of these.
+
+## Tests
+
+```
+lua tests/run.lua
+```
+
+This needs only Lua 5.1 or newer, not WoW. GitHub runs the same tests on every push.
+
+- `tests/model_spec.lua` covers the rules in `CookieLock/Model.lua`.
+- `tests/addon_spec.lua` loads the whole addon into a stand-in for WoW and takes it through a raid.
+
+## Please keep out of this repo
+
+Saved data (`CookieLock.lua` from the `WTF` folder) and real screenshots hold other players' names.

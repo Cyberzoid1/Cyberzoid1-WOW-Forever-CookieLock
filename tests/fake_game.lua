@@ -1,0 +1,344 @@
+-- A small stand-in for WoW: enough to load every addon file, walk through a
+-- raid and catch mistakes such as a misspelled function. It can't show how the
+-- real game behaves; the checks in the README are for that.
+local HIDDEN = {}   -- stands for a value the game is hiding
+
+local Fake = {HIDDEN = HIDDEN}
+
+local function set(list)
+    local result = {}
+    for word in list:gmatch("%S+") do result[word] = true end
+    return result
+end
+
+-- Only what exists in the WoW Forever client. Anything else is an error.
+local METHODS = set([[
+    ClearAllPoints CreateFontString CreateTexture EnableMouse GetFrameLevel GetFrameStrata GetPoint
+    Hide IsShown IsVisible RegisterEvent RegisterForClicks RegisterForDrag SetAllPoints SetAlpha
+    SetAtlas SetBackdrop SetBackdropBorderColor SetBackdropColor SetClampedToScreen SetColorTexture
+    SetDesaturated SetFrameLevel SetFrameStrata SetHighlightFontObject SetJustifyH SetMovable
+    SetNormalFontObject SetPoint SetScale SetScript SetShown SetSize SetTexCoord SetText SetTextColor
+    SetTexture SetVertexColor SetWidth SetWordWrap Show StartMoving StopMovingOrSizing
+    SetOwner AddLine AddMessage
+]])
+
+local widget = {}
+
+local function newWidget(kind, parent, template)
+    return setmetatable({
+        kind = kind, parent = parent, template = template, shown = true, scripts = {},
+        points = {}, children = {}, level = 1, events = {},
+    }, widget)
+end
+
+local behavior = {}
+function behavior.CreateTexture(self, _, layer)
+    local region = newWidget("Texture", self)
+    region.layer = layer
+    self.children[#self.children + 1] = region
+    return region
+end
+function behavior.CreateFontString(self, _, layer, font)
+    local region = newWidget("FontString", self)
+    region.layer, region.font = layer, font
+    self.children[#self.children + 1] = region
+    return region
+end
+function behavior.Show(self) self.shown = true end
+function behavior.Hide(self) self.shown = false end
+function behavior.SetShown(self, shown) self.shown = shown and true or false end
+function behavior.IsShown(self) return self.shown end
+function behavior.IsVisible(self) return self.shown and (not self.parent or self.parent:IsVisible()) end
+function behavior.SetScript(self, name, run) self.scripts[name] = run end
+function behavior.SetText(self, text) self.text = tostring(text) end
+function behavior.SetSize(self, width, height) self.width, self.height = width, height end
+function behavior.SetWidth(self, width) self.width = width end
+function behavior.SetPoint(self, ...) self.points[#self.points + 1] = {...} end
+function behavior.SetAllPoints(self) self.points = {{"TOPLEFT"}, {"BOTTOMRIGHT"}} end
+function behavior.ClearAllPoints(self) self.points = {} end
+function behavior.GetPoint(self) return unpack(self.points[1]) end
+function behavior.GetFrameLevel(self) return self.level end
+function behavior.GetFrameStrata() return "MEDIUM" end
+function behavior.RegisterEvent(self, event) self.events[event] = true end
+function behavior.SetColorTexture(self, ...) self.color = {...} end
+function behavior.SetBackdropColor(self, ...) self.color = {...} end
+function behavior.SetBackdropBorderColor(self, ...) self.edge = {...} end
+function behavior.SetTexture(self, texture) self.texture, self.atlas = texture, nil end
+function behavior.SetAtlas(self, atlas) self.atlas, self.texture = atlas, nil end
+function behavior.SetVertexColor(self, ...) self.tint = {...} end
+function behavior.SetTextColor(self, ...) self.textColor = {...} end
+function behavior.SetAlpha(self, alpha) self.alpha = alpha end
+function behavior.SetJustifyH(self, justify) self.justify = justify end
+function behavior.EnableMouse(self, on) self.mouse = on end
+function behavior.SetDesaturated(self, on) self.desaturated = on end
+
+widget.__index = function(_, key)
+    if behavior[key] then return behavior[key] end
+    if METHODS[key] then return function() end end
+    -- Methods start with a capital; anything else is one of the addon's fields.
+    if type(key) == "string" and key:match("^%u") then error("no such widget method: " .. key, 2) end
+end
+
+----------------------------------------------------------------
+
+-- Names that may be missing in the real game too, so reading them is fine.
+local function mayBeMissing(name)
+    return name == "CookieLockDB" or name:match("^Compact") or name:match("^SLASH_")
+end
+
+-- raid: {guid, first, last, class, role, group}, you first.
+-- saved: saved data from before a reload. meter: sessions the game already has.
+function Fake.Start(T, raid, saved, meter)
+    local world = {
+        now = 1000, raid = raid, inRaid = true, combat = {}, lockdown = false, encounter = false,
+        far = {}, offline = {}, bags = 1, meter = meter or {}, meterOn = true, meterHidden = false,
+        frames = {}, timers = {}, tickers = {}, printed = {}, hints = {}, trades = {}, menus = {},
+        tradeSlots = {}, settings = {},
+    }
+
+    local function raider(unit)
+        if unit == "player" then return raid[1] end
+        if unit == "NPC" then
+            for _, member in ipairs(raid) do
+                if member[1] == world.tradeWith then return member end
+            end
+            return nil
+        end
+        local index = tonumber(unit:match("^raid(%d+)$"))
+        return world.inRaid and index and raid[index] or nil
+    end
+    local function field(index)
+        return function(unit)
+            local member = raider(unit)
+            return member and member[index]
+        end
+    end
+
+    local env = {
+        issecretvalue = function(value) return value == HIDDEN end,
+        issecrettable = function(value) return value == HIDDEN end,
+        unpack = table.unpack or unpack,
+        time = function() return world.now end,
+        GetTime = function() return world.now end,
+        print = function(message) world.printed[#world.printed + 1] = message end,
+        UNKNOWNOBJECT = "Unknown",
+        ERR_TRADE_COMPLETE = "Trade complete.",
+        ERR_TRADE_TARGET_MAX_COUNT_EXCEEDED = "Your trade partner has too many of a unique item.",
+        CLASS_ICON_TCOORDS = {DRUID = {0, 0.25, 0, 0.25}},
+        SlashCmdList = {}, UIParent = newWidget("Frame"), UIErrorsFrame = newWidget("Frame"),
+        GameTooltip = newWidget("GameTooltip"), PartyFrame = {},
+        IsInRaid = function() return world.inRaid end,
+        IsInGroup = function() return world.inRaid end,
+        GetNumGroupMembers = function() return #raid end,
+        GetNumSubgroupMembers = function() return 0 end,
+        GetRaidRosterInfo = function(index)
+            return raid[index][2], 0, raid[index][6], 60, "", "", "", true, false, nil
+        end,
+        UnitGUID = function(unit)
+            if world.namesHidden then return HIDDEN end
+            local member = raider(unit)
+            return member and member[1]
+        end,
+        UnitName = function(unit)
+            if world.namesHidden then return HIDDEN, HIDDEN end
+            local member = raider(unit)
+            if member then return member[2], member[3] end
+        end,
+        UnitClass = function(unit) return "", (field(4))(unit) end,
+        UnitGroupRolesAssigned = function(unit) return field(5)(unit) or "NONE" end,
+        UnitIsUnit = function(a, b) return raider(a) == raider(b) end,
+        UnitIsVisible = function() return true end,
+        UnitIsConnected = function(unit) return not world.offline[field(1)(unit)] end,
+        UnitAffectingCombat = function(unit) return world.combat[field(1)(unit)] or false end,
+        CheckInteractDistance = function(unit) return not world.far[field(1)(unit)] end,
+        InCombatLockdown = function() return world.lockdown end,
+        InitiateTrade = function(unit) world.trades[#world.trades + 1] = field(1)(unit) end,
+        GetTradePlayerItemInfo = function(slot)
+            local itemID = world.tradeSlots[slot]
+            if itemID then return "item", 1, 1, 1, nil, false, false, itemID end
+        end,
+        GetMicroIconForRole = function(role) return "role-" .. role end,
+        C_InstanceEncounter = {IsEncounterInProgress = function() return world.encounter end},
+        C_CVar = {GetCVarBool = function(name)
+            assert(name == "damageMeterEnabled")
+            return world.meterOn
+        end},
+        C_Item = {
+            GetItemSpell = function(itemID)
+                if itemID == 19012 then return "Healthstone", 5555 end
+            end,
+            GetItemCount = function(itemID) return itemID == 19012 and world.bags or 0 end,
+            RequestLoadItemDataByID = function() end,
+        },
+        Enum = {DamageMeterType = {HealingDone = 2, Deaths = 9}},
+        MenuUtil = {CreateContextMenu = function(owner, build)
+            local menu = {}
+            for _, kind in ipairs({"Title", "Button", "Checkbox", "Radio", "Divider"}) do
+                menu["Create" .. kind] = function(_, text, first, second)
+                    menu[#menu + 1] = {kind = kind, text = text, click = second or first,
+                        checked = second and first}
+                end
+            end
+            build(owner, menu)
+            world.menus[#world.menus + 1] = menu
+        end},
+        MenuResponse = {CloseAll = 4},
+        MinimalSliderWithSteppersMixin = {Label = {Right = 1}},
+        CookieLockDB = saved,
+    }
+
+    env.CreateFrame = function(kind, _, parent, template)
+        local frame = newWidget(kind, parent, template)
+        world.frames[#world.frames + 1] = frame
+        if parent and parent.children then parent.children[#parent.children + 1] = frame end
+        return frame
+    end
+    env.C_Timer = {
+        After = function(delay, run) world.timers[#world.timers + 1] = {at = world.now + delay, run = run} end,
+        NewTicker = function(_, run) world.tickers[#world.tickers + 1] = run end,
+    }
+
+    local function meterCall(build)
+        return function(...)
+            if world.meterHidden then return HIDDEN end
+            return build(...)
+        end
+    end
+    env.C_DamageMeter = {
+        GetAvailableCombatSessions = function()
+            local list = {}
+            for id in pairs(world.meter) do list[#list + 1] = {sessionID = id, name = "Pull"} end
+            return list
+        end,
+        GetCombatSessionFromID = meterCall(function(id, kind)
+            local sources = {}
+            for guid in pairs(world.meter[id][kind == 9 and "deaths" or "uses"]) do
+                sources[#sources + 1] = {sourceGUID = guid}
+            end
+            return {combatSources = sources}
+        end),
+        GetCombatSessionSourceFromID = meterCall(function(id, _, guid)
+            return {combatSpells = {
+                {spellID = 1, totalAmount = 50}, {spellID = 5555, totalAmount = world.meter[id].uses[guid]},
+            }}
+        end),
+    }
+
+    local category = {GetID = function() return 7 end}
+    env.Settings = {
+        RegisterVerticalLayoutCategory = function() return category, {AddInitializer = function() end} end,
+        RegisterAddOnSetting = function(_, _, key, storage, kind, name, default)
+            assert(type(default) == kind and type(storage[key]) == kind, name)
+            local setting = {}
+            function setting.SetValueChangedCallback(_, run)
+                world.settings[key] = function(value) storage[key] = value; run(setting, value) end
+            end
+            return setting
+        end,
+        CreateControlTextContainer = function()
+            local data = {}
+            return {Add = function(_, value) data[#data + 1] = value end, GetData = function() return data end}
+        end,
+        CreateDropdown = function(_, _, options) assert(#options() > 1) end,
+        CreateCheckbox = function() end,
+        CreateSliderOptions = function() return {SetLabelFormatter = function() end} end,
+        CreateSlider = function() end,
+        RegisterAddOnCategory = function() world.settingsRegistered = true end,
+        OpenToCategory = function(id) world.openedCategory = id end,
+    }
+    env.CreateSettingsListSectionHeaderInitializer = function() return {} end
+    env.CreateSettingsButtonInitializer = function(_, _, click, _, searchable)
+        assert(searchable ~= nil)
+        world.showIgnored = click
+        return {}
+    end
+
+    -- Anything the addon reads that isn't above, or writes by accident, fails.
+    for name, value in pairs(_G) do
+        if env[name] == nil then env[name] = value end
+    end
+    setmetatable(env, {
+        __index = function(_, name)
+            if not mayBeMissing(name) then error("unknown global: " .. name, 2) end
+        end,
+        __newindex = function(t, name, value)
+            if not mayBeMissing(name) then error("accidental global: " .. name, 2) end
+            rawset(t, name, value)
+        end,
+    })
+    env._G = env
+
+    local ns = {}
+    for line in io.lines(T.root .. "CookieLock/CookieLock.toc") do
+        local file = line:match("^([%w]+%.lua)")
+        if file then
+            local path, chunk = T.root .. "CookieLock/" .. file, nil
+            if setfenv then
+                chunk = setfenv(assert(loadfile(path)), env)
+            else
+                chunk = assert(loadfile(path, "t", env))
+            end
+            chunk("CookieLock", ns)
+        end
+    end
+    world.ns, world.env = ns, env
+
+    function world.fire(event, ...)
+        for _, frame in ipairs(world.frames) do
+            if frame.events[event] then frame.scripts.OnEvent(frame, event, ...) end
+        end
+        world.run()
+    end
+    function world.run()
+        local waiting = world.timers
+        world.timers = {}
+        for _, timer in ipairs(waiting) do
+            if timer.at <= world.now then timer.run() else world.timers[#world.timers + 1] = timer end
+        end
+    end
+    function world.wait(seconds)
+        for _ = 1, seconds do
+            world.now = world.now + 1
+            for _, tick in ipairs(world.tickers) do tick() end
+            world.run()
+        end
+    end
+    function world.slash(text)
+        env.SlashCmdList.COOKIELOCK(text)
+        world.run()
+    end
+    function world.click(frame, button)
+        frame.scripts.OnClick(frame, button or "LeftButton")
+        world.run()
+    end
+    -- One whole pull. uses: guid -> healing, deaths: guid -> true.
+    function world.pull(id, uses, deaths)
+        world.lockdown = true
+        world.fire("PLAYER_REGEN_DISABLED")
+        world.meter[id] = {uses = uses or {}, deaths = deaths or {}}
+        world.fire("DAMAGE_METER_COMBAT_SESSION_UPDATED", 2, id)
+        world.wait(30)
+        world.lockdown = false
+        world.fire("PLAYER_REGEN_ENABLED")
+    end
+    -- Opens a trade, puts items in, and ends it with the given message.
+    function world.trade(guid, items, event, message)
+        world.tradeWith, world.tradeSlots = guid, {}
+        world.fire("TRADE_SHOW")
+        world.tradeSlots = items
+        world.fire("TRADE_PLAYER_ITEM_CHANGED", 1)
+        world.fire("TRADE_ACCEPT_UPDATE", 1, 0)
+        world.fire("TRADE_ACCEPT_UPDATE", 1, 1)
+        world.tradeSlots = {}
+        world.fire(event, 1, message)
+        world.fire("TRADE_CLOSED")
+        world.tradeWith = nil
+        world.wait(5)
+    end
+
+    world.fire("ADDON_LOADED", "CookieLock")
+    world.fire("PLAYER_ENTERING_WORLD", saved == nil, saved ~= nil)
+    return world
+end
+
+return Fake
