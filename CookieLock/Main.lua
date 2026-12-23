@@ -30,12 +30,18 @@ local function hasRaidToShow()
     return ns.testModel ~= nil or ns.isWarlock and ns.Game:InGroup()
 end
 
+-- After a fight the window stays a mini icon until someone needs a cookie,
+-- whatever size you left it at.
+function ns.WindowOpen()
+    return ns.db.view == "window" and not ns.shrunk
+end
+
 local function draw()
     ns.drawQueued = false
     ns.visible = hasRaidToShow() and not hiddenForCombat()
     local reportOpen = ns.Report:IsOpen() and not hiddenForCombat()
-    local open = ns.visible and ns.db.view == "window"
-    ns.Window.frame:SetShown(open)
+    local open = ns.visible and ns.WindowOpen()
+    if not ns.Style.Locked(ns.Window.frame) then ns.Window.frame:SetShown(open) end
     ns.MiniIcon.frame:SetShown(ns.visible and not open)
     ns.Report.frame:SetShown(reportOpen)
     if ns.visible then
@@ -54,14 +60,16 @@ function ns.Refresh()
 end
 
 function ns.SetView(view)
-    ns.db.view = view
+    ns.db.view, ns.shrunk = view, false
     ns.Refresh()
 end
 
 function ns.ApplySettings()
     if not ns.ready then return end
     local scale = ns.db.options.scale / 100
-    for _, part in ipairs({ns.Window, ns.MiniIcon, ns.Report}) do part.frame:SetScale(scale) end
+    for _, part in ipairs({ns.Window, ns.MiniIcon, ns.Report}) do
+        if not ns.Style.Locked(part.frame) then part.frame:SetScale(scale) end
+    end
     ns.Refresh()
 end
 
@@ -76,9 +84,8 @@ end
 
 -- Runs once the uses from a pull have been read.
 function ns.AfterPull()
-    if ns.db.options.afterPull == "window" and ns.model:Summary().count > 0 then
-        ns.SetView("window")
-    end
+    if ns.model:Summary().count == 0 then return end
+    ns.SetView(ns.db.options.afterPull == "window" and "window" or ns.db.view)
 end
 
 ----------------------------------------------------------------
@@ -129,6 +136,7 @@ function handlers.PLAYER_ENTERING_WORLD(isLogin, isReload)
     end
     ns.Game:ReadRoster()
     ns.Game:WantScan()
+    if ns.Plain(UnitAffectingCombat("player")) then handlers.PLAYER_REGEN_DISABLED() end
 end
 
 function handlers.PLAYER_LOGOUT()
@@ -143,18 +151,34 @@ end
 handlers.PLAYER_ROLES_ASSIGNED = handlers.GROUP_ROSTER_UPDATE
 handlers.UNIT_CONNECTION = handlers.GROUP_ROSTER_UPDATE
 
-function handlers.PLAYER_REGEN_DISABLED()
+-- Drawing again picks up a new rank of Create Healthstone.
+function handlers.SPELLS_CHANGED() end
+
+function handlers.ENCOUNTER_START()
     ns.model:PullStarted(time())
     ns.Game:NoteSessions()
     ns.Game.afterPullDue = true
     ns.Game:WantScan()
+    if ns.db.options.hideInCombat and not ns.testModel then ns.shrunk = true end
 end
-handlers.ENCOUNTER_START = handlers.PLAYER_REGEN_DISABLED
 
-function handlers.PLAYER_REGEN_ENABLED()
+-- This arrives just before the game locks protected frames, so the create
+-- button is put away and the window hidden right now, not on the next frame.
+function handlers.PLAYER_REGEN_DISABLED()
+    ns.Game.inCombat = true
+    handlers.ENCOUNTER_START()
+    ns.Window:DetachCreate()
+    draw()
+end
+
+function handlers.ENCOUNTER_END()
     ns.Game:WantScan()
 end
-handlers.ENCOUNTER_END = handlers.PLAYER_REGEN_ENABLED
+
+function handlers.PLAYER_REGEN_ENABLED()
+    ns.Game.inCombat = false
+    ns.Game:WantScan()
+end
 
 function handlers.DAMAGE_METER_COMBAT_SESSION_UPDATED(_, sessionID)
     sessionID = ns.Plain(sessionID)
@@ -203,7 +227,7 @@ local commands = {
             ns.Print("CookieLock shows up when your warlock is in a group. To try it now, type /cookie test.")
             return
         end
-        ns.SetView(ns.db.view == "window" and "icon" or "window")
+        ns.SetView(ns.WindowOpen() and "icon" or "window")
     end,
     test = function() ns.ToggleTest() end,
     report = function() ns.Report:Toggle() end,

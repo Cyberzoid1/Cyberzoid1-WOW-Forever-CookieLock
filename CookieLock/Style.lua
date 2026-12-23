@@ -29,13 +29,19 @@ function Style.Text(parent, font, justify)
     return text
 end
 
-function Style.Button(parent, label, width, onClick)
-    local button = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-    button:SetSize(width, 20)
+-- The game won't let an addon move, resize, show or hide a protected frame in
+-- combat. Holding the create button makes the window one.
+function Style.Locked(frame)
+    return InCombatLockdown() and (frame:IsProtected())
+end
+
+function Style.Button(parent, label, width, template)
+    local button = CreateFrame("Button", nil, parent, template or "UIPanelButtonTemplate")
+    button:SetSize(width, 18)
     button:SetNormalFontObject("GameFontNormalSmall")
     button:SetHighlightFontObject("GameFontHighlightSmall")
+    button:SetDisabledFontObject("GameFontDisableSmall")
     button:SetText(label)
-    button:SetScript("OnClick", onClick)
     return button
 end
 
@@ -92,6 +98,7 @@ end
 ----------------------------------------------------------------
 
 function Style.Place(frame)
+    if Style.Locked(frame) then return end
     local spot = ns.db.positions[frame.spotKey] or frame.defaultSpot
     frame:ClearAllPoints()
     frame:SetPoint(spot[1], UIParent, spot[2], spot[3], spot[4])
@@ -102,9 +109,10 @@ function Style.Movable(frame, handle, key, defaultSpot)
     frame:SetMovable(true)
     handle:RegisterForDrag("LeftButton")
     handle:SetScript("OnDragStart", function()
-        if not ns.db.options.locked then frame:StartMoving() end
+        if not ns.db.options.locked and not Style.Locked(frame) then frame:StartMoving() end
     end)
     handle:SetScript("OnDragStop", function()
+        if Style.Locked(frame) then return end
         frame:StopMovingOrSizing()
         local point, _, relativePoint, x, y = frame:GetPoint(1)
         ns.db.positions[key] = {point, relativePoint, x, y}

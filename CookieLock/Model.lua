@@ -331,12 +331,14 @@ function Model:RoleColor(role)
     return self.options.damageColor
 end
 
--- color: gray until Everyone has one is pressed, then green, yellow or red.
+-- color: green, yellow or red. Gray while someone is Not sure, unless you
+-- pressed Everyone has one: green would be a guess.
 function Model:Summary()
-    local names, color, counted = {}, "green", 0
+    local names, color, counted, unsure = {}, "green", 0, false
     for _, member in ipairs(self.list) do
         local status = self:Status(member.guid)
         if status ~= "ignored" then counted = counted + 1 end
+        if status == "unsure" then unsure = true end
         if status == "needs" then
             names[#names + 1] = member.isSelf and "You" or member.name
             local roleColor = self:RoleColor(member.role)
@@ -346,7 +348,7 @@ function Model:Summary()
     if self.options.colorBy == "share" then
         color = #names == 0 and "green" or #names * 3 <= counted and "yellow" or "red"
     end
-    if not self.armed then color = "gray" end
+    if unsure and not self.armed then color = "gray" end
     return {count = #names, names = names, color = color}
 end
 

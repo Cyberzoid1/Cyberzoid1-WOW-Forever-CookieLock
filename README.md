@@ -2,7 +2,7 @@
 
 Warlock healthstone tracker that shows who needs a new one after each pull and opens the trade with one click. For World of Warcraft: Forever.
 
-**This is a first draft. It has not been run in the game yet, and there is no release.**
+**This is a draft that is still being tried out in the game, and there is no release.**
 
 ## What it does
 
@@ -10,8 +10,10 @@ Warlock healthstone tracker that shows who needs a new one after each pull and o
 - Shrinks to a mini icon that counts who needs one, colored by role: red for a tank or healer, yellow for damage.
 - Marks anyone who needs one on Blizzard's raid and party frames.
 - Click a name to open a trade. Right-click to correct someone or ignore them.
+- Makes a healthstone for you with the **Create stone** button.
 - Keeps a cookie report for fun: who used theirs, and who died with one. It clears when you reload or log out.
-- Hides in combat, and never sends chat messages.
+- Hides in combat, and only opens again after a pull if someone needs one.
+- Never sends chat messages.
 
 CookieLock learns from your own trades and from WoW's built-in damage meter, which has to be on. WoW hides combat details from addons during a fight, so the window updates after a pull. It can't see trades made by a second warlock.
 
@@ -40,6 +42,7 @@ Trades work best with an addon that places the stone for you, such as Auto Healt
 - [ ] Other raiders' cookies show up after a pull, inside a raid
 - [ ] Cookies eaten between pulls show up too
 - [ ] Uses and deaths still show up after you die early
+- [ ] Create stone makes a healthstone, and causes no blocked-action errors around fights
 - [ ] Clicking a name opens a trade without targeting them
 - [ ] Auto Healthstone Trader places the stone inside a raid
 - [ ] Raiders have roles set

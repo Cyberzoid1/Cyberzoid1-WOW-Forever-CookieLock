@@ -23,7 +23,7 @@ local function showTooltip(owner)
         for _, name in ipairs(summary.names) do lines[#lines + 1] = name end
     elseif summary.color == "gray" then
         title = "CookieLock"
-        lines[1] = "Open the window and press Everyone has one to start."
+        lines[1] = "Gray means someone is Not sure. Open the window and press Everyone has one to start."
     end
     local problem = not ns.testModel and ns.Game:MeterProblem()
     if problem then

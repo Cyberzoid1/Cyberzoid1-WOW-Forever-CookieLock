@@ -64,8 +64,9 @@ function Page:Create()
     dropdown("damageColor", "Damage needs one", COLORS, "Raiders with no role count as damage.")
 
     heading("When to show")
-    dropdown("afterPull", "After a pull, show",
-        {{"last", "Last size used"}, {"window", "Full window if someone needs one"}})
+    dropdown("afterPull", "If someone needs one after a pull, show",
+        {{"last", "Last size used"}, {"window", "Full window"}},
+        "If nobody needs one, only the mini icon comes back.")
     dropdown("readyCheck", "On a ready check, open the window",
         {{"off", "Off"}, {"red", "If red"}, {"yellow", "If yellow or red"}, {"anyone", "If anyone needs one"}})
     checkbox("hideInCombat", "Hide in combat")

@@ -5,9 +5,10 @@ local Style = ns.Style
 local Window = {rows = {}}
 ns.Window = Window
 
-local PAD, HEADER, ROW, GAP, FOOTER = 6, 22, 18, 2, 24
+local PAD, HEADER, ROW, GAP, FOOTER = 6, 22, 18, 2, 22
 local COLUMN = 109
 local MIN_COLUMNS = 2
+local EVERYONE_WIDTH, CLEAR_WIDTH, CREATE_WIDTH = 96, 38, 82
 
 local ROW_LOOKS = {
     has = {0.16, 0.55, 0.20, 0.45},
@@ -154,20 +155,77 @@ function Window:Create()
     self.count = Style.Text(frame, "GameFontHighlightSmall", "RIGHT")
     self.count:SetPoint("RIGHT", self.collapse, "LEFT", -4, 0)
 
-    self.everyone = Style.Button(frame, "Everyone has one", COLUMN, function()
+    self.everyone = Style.Button(frame, "Everyone has one", EVERYONE_WIDTH)
+    self.everyone:SetScript("OnClick", function()
         ns.Shown():EveryoneHasOne(time())
         ns.Refresh()
     end)
     self.everyone:SetPoint("BOTTOMLEFT", PAD, 4)
-    self.clear = Style.Button(frame, "Clear", COLUMN, function()
+    self.clear = Style.Button(frame, "Clear", CLEAR_WIDTH)
+    self.clear:SetScript("OnClick", function()
         ns.Shown():Clear(time())
         ns.Refresh()
     end)
-    self.clear:SetPoint("BOTTOMRIGHT", -PAD, 4)
+    self.clear:SetPoint("LEFT", self.everyone, "RIGHT", GAP, 0)
     frame:Hide()
 end
 
+----------------------------------------------------------------
+-- The create button. Only a protected button may cast a spell, and the window
+-- can't hide or resize in combat while it holds one. So the button is taken
+-- out just before a fight and put back after it.
+----------------------------------------------------------------
+
+local function createTooltip(button)
+    local lines = {}
+    if ns.testModel then
+        lines[1] = "Off in test mode."
+    elseif not ns.Game:CreateSpell() then
+        lines[1] = "You don't know this spell yet."
+    else
+        lines[1] = "Makes the best one you know. Uses a Soul Shard."
+        lines[2] = "The game only lets you carry one of each kind."
+    end
+    Style.Tooltip(button, "Create Healthstone", lines)
+end
+
+function Window:AttachCreate()
+    if ns.Game:Fighting() then return end
+    local button = self.create
+    if not button then
+        button = Style.Button(self.frame, "Create stone", CREATE_WIDTH,
+            "SecureActionButtonTemplate, UIPanelButtonTemplate")
+        button:RegisterForClicks("LeftButtonUp")
+        button:SetAttribute("useOnKeyDown", false)
+        button:SetMotionScriptsWhileDisabled(true)
+        button:SetScript("OnEnter", createTooltip)
+        button:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        self.create = button
+    end
+    if not self.createAttached then
+        button:SetParent(self.frame)
+        button:SetFrameStrata(self.frame:GetFrameStrata())
+        button:SetFrameLevel(self.frame:GetFrameLevel() + 2)
+        button:SetPoint("BOTTOMRIGHT", self.frame, "BOTTOMRIGHT", -PAD, 4)
+        button:Show()
+        self.createAttached = true
+    end
+    local spellID = not ns.testModel and ns.Game:CreateSpell() or nil
+    button:SetAttribute("type", spellID and "spell" or nil)
+    button:SetAttribute("spell", spellID)
+    button:SetEnabled(spellID ~= nil)
+end
+
+function Window:DetachCreate()
+    if not self.createAttached or InCombatLockdown() then return end
+    self.create:Hide()
+    self.create:ClearAllPoints()
+    self.create:SetParent(UIParent)
+    self.createAttached = false
+end
+
 function Window:Refresh()
+    self:AttachCreate()
     local model = ns.Shown()
     local groups, summary = model:Groups(), model:Summary()
     local used, tallest = 0, 1
@@ -187,8 +245,10 @@ function Window:Refresh()
     for index = used + 1, #self.rows do self.rows[index]:Hide() end
 
     local columns = math.max(MIN_COLUMNS, #groups)
-    self.frame:SetSize(PAD * 2 + columns * COLUMN + (columns - 1) * GAP,
-        HEADER + tallest * (ROW + GAP) + FOOTER + 2)
+    if not Style.Locked(self.frame) then
+        self.frame:SetSize(PAD * 2 + columns * COLUMN + (columns - 1) * GAP,
+            HEADER + tallest * (ROW + GAP) + FOOTER + 2)
+    end
 
     Style.TintStone(self.stone, summary.color)
     local problem = not ns.testModel and ns.Game:MeterProblem()
@@ -200,7 +260,7 @@ function Window:Refresh()
     if problem then
         self.count:SetText("|cffff5040Damage meter off|r")
     elseif summary.count == 0 then
-        self.count:SetText(model.armed and "All set" or "")
+        self.count:SetText(summary.color == "gray" and "" or "All set")
     else
         self.count:SetText(summary.count .. (summary.count == 1 and " needs one" or " need one"))
     end

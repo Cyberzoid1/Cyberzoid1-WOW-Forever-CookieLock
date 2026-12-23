@@ -14,6 +14,9 @@ local STONES = {
     [19009] = false, [19010] = false, [19011] = false, [19012] = false, [19013] = false,
 }
 
+-- Create Healthstone, best rank first.
+local CREATE_SPELLS = {11730, 11729, 5699, 6202, 6201}
+
 local RETRY_SECONDS, MAX_TRIES = 2, 60
 local TRADE_SLOTS = 6
 
@@ -47,9 +50,10 @@ function Game:InGroup()
     return plain(IsInGroup()) and true or false
 end
 
--- You are fighting. Used to hide everything.
+-- You are fighting. Used to hide everything. inCombat is set a moment before
+-- the game locks protected frames.
 function Game:Fighting()
-    return InCombatLockdown() or plain(C_InstanceEncounter.IsEncounterInProgress()) == true
+    return self.inCombat or InCombatLockdown() or plain(C_InstanceEncounter.IsEncounterInProgress()) == true
 end
 
 -- Someone is still fighting, so the meter is not final yet.
@@ -141,6 +145,13 @@ end
 
 function Game:IsStone(itemID)
     return STONES[itemID] ~= nil
+end
+
+-- The best rank of Create Healthstone you know.
+function Game:CreateSpell()
+    for _, spellID in ipairs(CREATE_SPELLS) do
+        if plain(C_SpellBook.IsSpellKnown(spellID)) then return spellID end
+    end
 end
 
 function Game:ReadBags()

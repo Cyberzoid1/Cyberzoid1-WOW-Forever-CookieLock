@@ -305,7 +305,22 @@ local function summaryWith(options, needy)
     return model:Summary()
 end
 
-test("gray until Everyone has one", function()
+test("green without the button once everyone is known to have one", function()
+    local model = newModel()
+    for _, guid in ipairs({"tank", "heal", "dps1", "dps2"}) do
+        model:Trade(guid, STONE, "completed", 5)
+    end
+    equal(model:Summary().color, "gray", "one raider is still Not sure")
+    model:SetIgnored("none", true)
+    equal(model:Summary().color, "green", "ignoring the last one")
+    model:SetIgnored("none", false)
+    model:Trade("none", STONE, "refused", 6)
+    equal(model:Summary().color, "green", "everyone has one")
+    model:SetStatus("dps1", "needs", 7)
+    equal(model:Summary().color, "yellow", "someone used theirs")
+end)
+
+test("gray while someone is Not sure", function()
     local model = newModel()
     model:SetStatus("tank", "needs", 5)
     equal(model:Summary().color, "gray")

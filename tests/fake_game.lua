@@ -19,7 +19,7 @@ local METHODS = set([[
     SetDesaturated SetFrameLevel SetFrameStrata SetHighlightFontObject SetJustifyH SetMovable
     SetNormalFontObject SetPoint SetScale SetScript SetShown SetSize SetTexCoord SetText SetTextColor
     SetTexture SetVertexColor SetWidth SetWordWrap Show StartMoving StopMovingOrSizing
-    SetOwner AddLine AddMessage
+    SetOwner AddLine AddMessage SetMotionScriptsWhileDisabled SetDisabledFontObject
 ]])
 
 local widget = {}
@@ -44,16 +44,48 @@ function behavior.CreateFontString(self, _, layer, font)
     self.children[#self.children + 1] = region
     return region
 end
-function behavior.Show(self) self.shown = true end
-function behavior.Hide(self) self.shown = false end
-function behavior.SetShown(self, shown) self.shown = shown and true or false end
+-- A frame is protected if it is a secure one or holds one. In combat the game
+-- refuses to let an addon change those.
+function behavior.IsProtected(self)
+    if self.template and self.template:find("Secure") then return true end
+    for _, child in ipairs(self.children) do
+        if child:IsProtected() then return true end
+    end
+    return false
+end
+local function checkAllowed(self)
+    if Fake.lockdown() and self:IsProtected() then error("blocked by the game in combat", 3) end
+end
+function behavior.Show(self) checkAllowed(self); self.shown = true end
+function behavior.Hide(self) checkAllowed(self); self.shown = false end
+function behavior.SetShown(self, shown) checkAllowed(self); self.shown = shown and true or false end
+function behavior.SetAttribute(self, name, value)
+    checkAllowed(self)
+    self.attributes = self.attributes or {}
+    self.attributes[name] = value
+end
+function behavior.SetEnabled(self, enabled) self.enabled = enabled end
+function behavior.SetParent(self, parent)
+    checkAllowed(self)
+    for index, child in ipairs(self.parent.children) do
+        if child == self then table.remove(self.parent.children, index) break end
+    end
+    self.parent = parent
+    parent.children[#parent.children + 1] = self
+end
 function behavior.IsShown(self) return self.shown end
 function behavior.IsVisible(self) return self.shown and (not self.parent or self.parent:IsVisible()) end
 function behavior.SetScript(self, name, run) self.scripts[name] = run end
 function behavior.SetText(self, text) self.text = tostring(text) end
-function behavior.SetSize(self, width, height) self.width, self.height = width, height end
+function behavior.SetSize(self, width, height)
+    checkAllowed(self)
+    self.width, self.height = width, height
+end
 function behavior.SetWidth(self, width) self.width = width end
-function behavior.SetPoint(self, ...) self.points[#self.points + 1] = {...} end
+function behavior.SetPoint(self, ...)
+    checkAllowed(self)
+    self.points[#self.points + 1] = {...}
+end
 function behavior.SetAllPoints(self) self.points = {{"TOPLEFT"}, {"BOTTOMRIGHT"}} end
 function behavior.ClearAllPoints(self) self.points = {} end
 function behavior.GetPoint(self) return unpack(self.points[1]) end
@@ -93,8 +125,9 @@ function Fake.Start(T, raid, saved, meter)
         now = 1000, raid = raid, inRaid = true, combat = {}, lockdown = false, encounter = false,
         far = {}, offline = {}, bags = 1, meter = meter or {}, meterOn = true, meterHidden = false,
         frames = {}, timers = {}, tickers = {}, printed = {}, hints = {}, trades = {}, menus = {},
-        tradeSlots = {}, settings = {},
+        tradeSlots = {}, settings = {}, spells = {[5699] = true, [6202] = true, [6201] = true},
     }
+    function Fake.lockdown() return world.lockdown end
 
     local function raider(unit)
         if unit == "player" then return raid[1] end
@@ -163,6 +196,7 @@ function Fake.Start(T, raid, saved, meter)
             assert(name == "damageMeterEnabled")
             return world.meterOn
         end},
+        C_SpellBook = {IsSpellKnown = function(spellID) return world.spells[spellID] or false end},
         C_Item = {
             GetItemSpell = function(itemID)
                 if itemID == 19012 then return "Healthstone", 5555 end
@@ -311,15 +345,27 @@ function Fake.Start(T, raid, saved, meter)
         frame.scripts.OnClick(frame, button or "LeftButton")
         world.run()
     end
+    -- The game sends the event first and locks protected frames right after.
+    function world.enterCombat()
+        for _, frame in ipairs(world.frames) do
+            if frame.events.PLAYER_REGEN_DISABLED then
+                frame.scripts.OnEvent(frame, "PLAYER_REGEN_DISABLED")
+            end
+        end
+        world.lockdown = true
+        world.run()
+    end
+    function world.leaveCombat()
+        world.lockdown = false
+        world.fire("PLAYER_REGEN_ENABLED")
+    end
     -- One whole pull. uses: guid -> healing, deaths: guid -> true.
     function world.pull(id, uses, deaths)
-        world.lockdown = true
-        world.fire("PLAYER_REGEN_DISABLED")
+        world.enterCombat()
         world.meter[id] = {uses = uses or {}, deaths = deaths or {}}
         world.fire("DAMAGE_METER_COMBAT_SESSION_UPDATED", 2, id)
         world.wait(30)
-        world.lockdown = false
-        world.fire("PLAYER_REGEN_ENABLED")
+        world.leaveCombat()
     end
     -- Opens a trade, puts items in, and ends it with the given message.
     function world.trade(guid, items, event, message)
