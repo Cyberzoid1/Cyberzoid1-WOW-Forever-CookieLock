@@ -64,7 +64,7 @@ function FrameStones:Refresh()
     if options.stones and ns.visible then
         local corner, fighting = options.stoneCorner, ns.Game:Fighting()
         eachUnitFrame(function(frame)
-            if not frame or not frame:IsVisible() then return end
+            if not frame or ns.Plain(frame:IsVisible()) ~= true then return end
             local guid = raiderOn(frame)
             local member = guid and ns.model.roster[guid]
             if not member or ns.model:Status(guid) ~= "needs" then return end
@@ -73,8 +73,8 @@ function FrameStones:Refresh()
             self.stones[used] = stone
             stone.guid, stone.name = guid, member.name
             stone:SetSize(options.stoneSize, options.stoneSize)
-            stone:SetFrameStrata(frame:GetFrameStrata())
-            stone:SetFrameLevel(frame:GetFrameLevel() + 20)
+            stone:SetFrameStrata(ns.Plain(frame:GetFrameStrata()) or "MEDIUM")
+            stone:SetFrameLevel((ns.Plain(frame:GetFrameLevel()) or 1) + 20)
             stone:ClearAllPoints()
             stone:SetPoint(corner, frame, corner,
                 corner:find("LEFT") and INSET or -INSET, corner:find("TOP") and -INSET or INSET)

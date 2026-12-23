@@ -11,6 +11,7 @@
 Model.lua
 Game.lua
 Style.lua
+Menu.lua
 Window.lua
 MiniIcon.lua
 FrameStones.lua

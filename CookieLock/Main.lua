@@ -49,6 +49,7 @@ local function draw()
         ns.MiniIcon:Refresh()
     end
     if reportOpen then ns.Report:Refresh() end
+    if hiddenForCombat() then ns.Menu:Close() end
     ns.FrameStones:Refresh()
 end
 

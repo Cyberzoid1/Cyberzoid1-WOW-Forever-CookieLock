@@ -7,21 +7,19 @@ ns.Settings = Page
 local COLORS = {{"red", "Red"}, {"yellow", "Yellow"}, {"green", "Stay green"}}
 
 local function openIgnoredList()
-    MenuUtil.CreateContextMenu(UIParent, function(_, menu)
-        menu:CreateTitle("Click a name to stop ignoring them")
-        local ignored = {}
-        for guid, name in pairs(ns.db.ignored) do
-            ignored[#ignored + 1] = {guid = guid, name = type(name) == "string" and name or "Unknown"}
-        end
-        table.sort(ignored, function(a, b) return a.name < b.name end)
-        for _, entry in ipairs(ignored) do
-            menu:CreateButton(entry.name, function()
-                ns.model:SetIgnored(entry.guid, false)
+    local items = {}
+    for guid, name in pairs(ns.db.ignored) do
+        items[#items + 1] = {
+            text = type(name) == "string" and name or "Unknown",
+            click = function()
+                ns.model:SetIgnored(guid, false)
                 ns.Refresh()
-            end)
-        end
-        if #ignored == 0 then menu:CreateTitle("Nobody is ignored") end
-    end)
+            end,
+        }
+    end
+    table.sort(items, function(a, b) return a.text < b.text end)
+    table.insert(items, 1, {title = #items == 0 and "Nobody is ignored" or "Click a name to stop ignoring them"})
+    ns.Menu:Open(items)
 end
 
 function Page:Create()

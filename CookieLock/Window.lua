@@ -29,26 +29,29 @@ local STATUS_TEXT = {
 
 local function openMenu(row)
     local model, guid = ns.Shown(), row.guid
-    MenuUtil.CreateContextMenu(row, function(_, menu)
-        menu:CreateTitle(row.fullName)
-        if not row.isSelf then
-            for _, status in ipairs({"has", "needs", "unsure"}) do
-                menu:CreateRadio(STATUS_TEXT[status], function()
-                    local member = model.players[guid]
-                    return member ~= nil and member.status == status
-                end, function()
+    local items = {{title = row.fullName}}
+    if not row.isSelf then
+        for _, status in ipairs({"has", "needs", "unsure"}) do
+            items[#items + 1] = {
+                text = STATUS_TEXT[status],
+                checked = model.players[guid].status == status,
+                click = function()
                     model:SetStatus(guid, status, time())
                     ns.Refresh()
-                    return MenuResponse and MenuResponse.CloseAll
-                end)
-            end
-            menu:CreateDivider()
+                end,
+            }
         end
-        menu:CreateCheckbox("Ignore", function() return model.ignored[guid] ~= nil end, function()
-            model:SetIgnored(guid, model.ignored[guid] == nil)
+        items[#items + 1] = {divider = true}
+    end
+    local ignored = model.ignored[guid] ~= nil
+    items[#items + 1] = {
+        text = "Ignore", checked = ignored,
+        click = function()
+            model:SetIgnored(guid, not ignored)
             ns.Refresh()
-        end)
-    end)
+        end,
+    }
+    ns.Menu:Open(items)
 end
 
 ----------------------------------------------------------------

@@ -8,11 +8,11 @@ ns.MiniIcon = MiniIcon
 
 local SIZE = 36
 
-local function openMenu(owner)
-    MenuUtil.CreateContextMenu(owner, function(_, menu)
-        menu:CreateButton("Cookie report", function() ns.Report:Toggle() end)
-        menu:CreateButton("Settings", function() ns.Settings:Open() end)
-    end)
+local function openMenu()
+    ns.Menu:Open({
+        {text = "Cookie report", click = function() ns.Report:Toggle() end},
+        {text = "Settings", click = function() ns.Settings:Open() end},
+    })
 end
 
 local function showTooltip(owner)
@@ -49,9 +49,9 @@ function MiniIcon:Create()
     self.count:SetPoint("BOTTOMRIGHT", -3, 3)
 
     frame:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    frame:SetScript("OnClick", function(owner, button)
+    frame:SetScript("OnClick", function(_, button)
         GameTooltip:Hide()
-        if button == "RightButton" then openMenu(owner) else ns.ToggleWindow() end
+        if button == "RightButton" then openMenu() else ns.ToggleWindow() end
     end)
     frame:SetScript("OnEnter", showTooltip)
     frame:SetScript("OnLeave", function() GameTooltip:Hide() end)

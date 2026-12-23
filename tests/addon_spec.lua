@@ -174,7 +174,7 @@ test("right-click still opens the menu when you have no stone", function()
     local world = outOfStones()
     world.clickName(rowFor(world, "tank"), "RightButton")
     equal(#world.casts, 0)
-    equal(world.menus[1][1].text, "Korva Stone")
+    equal(world.menu().title, "Korva Stone")
 end)
 
 test("if the game refuses, it asks for a second click instead", function()
@@ -364,20 +364,35 @@ test("the right-click menu corrects and ignores", function()
     world.slash("")
     press(world, "everyone")
     world.click(rowFor(world, "dps"), "RightButton")
-    local menu = world.menus[1]
-    equal(menu[1].text, "Dunmore Vale")
-    for _, item in ipairs(menu) do
-        if item.text == "Needs one" then item.click() end
-    end
+    equal(world.menu().title, "Dunmore Vale")
+    equal(world.menu()["Needs one"].item.checked, false)
+    world.click(world.menu()["Needs one"])
     equal(world.ns.model:Status("dps"), "needs")
-    for _, item in ipairs(menu) do
-        if item.text == "Ignore" then item.click() end
-    end
+    equal(world.ns.Menu:IsOpen(), false, "it closes after a click")
+    world.click(rowFor(world, "dps"), "RightButton")
+    equal(world.menu()["Needs one"].item.checked, true)
+    world.click(world.menu().Ignore)
     equal(world.ns.model:Status("dps"), "ignored")
     world.showIgnored()
-    equal(world.menus[2][2].text, "Dunmore Vale")
-    world.menus[2][2].click()
+    world.click(world.menu()["Dunmore Vale"])
     equal(world.ns.model:Status("dps"), "needs")
+    world.showIgnored()
+    equal(world.menu().title, "Nobody is ignored")
+end)
+
+test("the menu closes on a click elsewhere, and when a fight starts", function()
+    local world = start()
+    world.slash("")
+    world.click(world.ns.MiniIcon.frame, "RightButton")
+    world.ns.Menu.frame.mouseOver = true
+    world.fire("GLOBAL_MOUSE_DOWN", "LeftButton")
+    equal(world.ns.Menu:IsOpen(), true, "a click on the menu itself")
+    world.ns.Menu.frame.mouseOver = false
+    world.fire("GLOBAL_MOUSE_DOWN", "LeftButton")
+    equal(world.ns.Menu:IsOpen(), false)
+    world.click(world.ns.MiniIcon.frame, "RightButton")
+    world.enterCombat()
+    equal(world.ns.Menu:IsOpen(), false)
 end)
 
 test("a ready check opens the window when a tank needs one", function()
@@ -500,14 +515,13 @@ test("every command and menu works", function()
     end
     equal(world.openedCategory, 7)
     world.click(world.ns.MiniIcon.frame, "RightButton")
-    equal(world.menus[1][1].text, "Cookie report")
-    equal(world.menus[1][1].kind, "Button")
-    world.menus[1][1].click()
+    equal(world.menu().first, "Cookie report")
+    world.click(world.menu()["Cookie report"])
     world.run()
     equal(world.ns.Report.frame.shown, true)
 end)
 
-test("it has no way to send chat or addon messages", function()
+test("it never sends chat or addon messages, or opens built-in menus", function()
     for line in io.lines(T.root .. "CookieLock/CookieLock.toc") do
         local file = line:match("^([%w]+%.lua)")
         if file then
@@ -515,6 +529,7 @@ test("it has no way to send chat or addon messages", function()
             local code = handle:read("*a")
             handle:close()
             equal(code:match("Send%a*Message"), nil, file)
+            equal(code:match("MenuUtil"), nil, file .. ": built-in menus break in raids")
         end
     end
 end)

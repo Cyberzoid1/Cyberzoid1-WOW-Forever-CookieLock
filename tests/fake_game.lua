@@ -20,6 +20,7 @@ local METHODS = set([[
     SetNormalFontObject SetPoint SetScale SetScript SetShown SetSize SetTexCoord SetText SetTextColor
     SetTexture SetVertexColor SetWidth SetWordWrap Show StartMoving StopMovingOrSizing
     SetOwner AddLine AddMessage SetMotionScriptsWhileDisabled SetDisabledFontObject
+    SetFontObject GetStringWidth GetEffectiveScale IsMouseOver UnregisterEvent
 ]])
 
 local widget = {}
@@ -73,6 +74,10 @@ function behavior.SetParent(self, parent)
     self.parent = parent
     parent.children[#parent.children + 1] = self
 end
+function behavior.GetStringWidth(self) return #(self.text or "") * 6 end
+function behavior.GetEffectiveScale() return 1 end
+function behavior.IsMouseOver(self) return self.mouseOver or false end
+function behavior.UnregisterEvent(self, event) self.events[event] = nil end
 function behavior.IsShown(self) return self.shown end
 function behavior.IsVisible(self) return self.shown and (not self.parent or self.parent:IsVisible()) end
 function behavior.SetScript(self, name, run) self.scripts[name] = run end
@@ -127,7 +132,7 @@ function Fake.Start(T, raid, saved, meter)
     local world = {
         now = 1000, raid = raid, inRaid = true, combat = {}, lockdown = false, encounter = false,
         far = {}, offline = {}, bags = 1, meter = meter or {}, meterOn = true, meterHidden = false,
-        frames = {}, timers = {}, tickers = {}, printed = {}, hints = {}, trades = {}, menus = {},
+        frames = {}, timers = {}, tickers = {}, printed = {}, hints = {}, trades = {},
         tradeSlots = {}, settings = {}, casts = {}, spells = {[5699] = true, [6202] = true, [6201] = true},
     }
     function Fake.lockdown() return world.lockdown end
@@ -212,18 +217,7 @@ function Fake.Start(T, raid, saved, meter)
             SecrecyLevel = {NeverSecret = 0, AlwaysSecret = 1, ContextuallySecret = 2},
         },
         C_Secrets = {GetSpellCastSecrecy = function() return world.secrecy or 2 end},
-        MenuUtil = {CreateContextMenu = function(owner, build)
-            local menu = {}
-            for _, kind in ipairs({"Title", "Button", "Checkbox", "Radio", "Divider"}) do
-                menu["Create" .. kind] = function(_, text, first, second)
-                    menu[#menu + 1] = {kind = kind, text = text, click = second or first,
-                        checked = second and first}
-                end
-            end
-            build(owner, menu)
-            world.menus[#world.menus + 1] = menu
-        end},
-        MenuResponse = {CloseAll = 4},
+        GetCursorPosition = function() return 400, 300 end,
         MinimalSliderWithSteppersMixin = {Label = {Right = 1}},
         CookieLockDB = saved,
     }
@@ -356,6 +350,15 @@ function Fake.Start(T, raid, saved, meter)
     function world.click(frame, button)
         frame.scripts.OnClick(frame, button or "LeftButton")
         world.run()
+    end
+    -- What the open menu offers, by its text.
+    function world.menu()
+        assert(ns.Menu:IsOpen(), "no menu is open")
+        local byText = {title = ns.Menu.items[1].title, first = ns.Menu.items[1].text}
+        for index, item in ipairs(ns.Menu.items) do
+            if item.text then byText[item.text] = ns.Menu.rows[index] end
+        end
+        return byText
     end
     -- The mouse moves onto a name, and clicks whatever is on top of it.
     function world.clickName(row, button)
