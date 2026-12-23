@@ -19,6 +19,8 @@ local CREATE_SPELLS = {11730, 11729, 5699, 6202, 6201}
 
 local RETRY_SECONDS, MAX_TRIES = 2, 60
 local TRADE_SLOTS = 6
+-- Casting takes a few seconds; after this long a planned trade is dropped.
+local MAKE_SECONDS = 8
 
 ----------------------------------------------------------------
 -- Safe reading
@@ -161,7 +163,9 @@ function Game:ReadBags()
         if not count then return end
         total = total + count
     end
+    self.ownStones = total
     ns.model:SetOwnCount(total, time())
+    if total > 0 then self:TradePlanned() end
 end
 
 ----------------------------------------------------------------
@@ -301,6 +305,43 @@ function Game:StartTrade(guid)
     end
     if not self:InTradeRange(member.unit) then return ns.Hint(member.name .. " is too far away.") end
     InitiateTrade(member.unit)
+end
+
+-- With no stone left, clicking a name makes one first. True when that is what
+-- a click on this raider should do.
+function Game:MustMakeFirst(guid)
+    local member = ns.model.roster[guid]
+    return member ~= nil and not member.isSelf and self.ownStones == 0 and not self:Fighting()
+        and self:CreateSpell() ~= nil and plain(UnitIsConnected(member.unit)) ~= false
+        and self:InTradeRange(member.unit)
+end
+
+-- That click has cast the spell. The trade follows when the stone arrives.
+function Game:PlanTrade(guid)
+    self.planned = {guid = guid, at = GetTime()}
+end
+
+function Game:TradePlanned()
+    local planned = self.planned
+    self.planned = nil
+    if not planned or GetTime() - planned.at > MAKE_SECONDS or self:Fighting() then return end
+    local member = ns.model.roster[planned.guid]
+    if not member then return end
+    if ns.db.clickTwice then
+        return ns.Hint("Stone ready. Click " .. member.name .. " again to trade.")
+    end
+    self.trade = nil
+    self:StartTrade(planned.guid)
+    C_Timer.After(2, function()
+        if not self.trade and self.ownStones > 0 and not self:Fighting() then
+            ns.Hint("Click " .. member.name .. " again to trade.")
+        end
+    end)
+end
+
+-- The game refused to open a trade without a click of its own. Stop trying.
+function Game:ActionRefused(name)
+    if type(name) == "string" and name:find("InitiateTrade") then ns.db.clickTwice = true end
 end
 
 function Game:InTradeRange(unit)

@@ -86,7 +86,10 @@ function behavior.SetPoint(self, ...)
     checkAllowed(self)
     self.points[#self.points + 1] = {...}
 end
-function behavior.SetAllPoints(self) self.points = {{"TOPLEFT"}, {"BOTTOMRIGHT"}} end
+function behavior.SetAllPoints(self)
+    checkAllowed(self)
+    self.points = {{"TOPLEFT"}, {"BOTTOMRIGHT"}}
+end
 function behavior.ClearAllPoints(self) self.points = {} end
 function behavior.GetPoint(self) return unpack(self.points[1]) end
 function behavior.GetFrameLevel(self) return self.level end
@@ -125,7 +128,7 @@ function Fake.Start(T, raid, saved, meter)
         now = 1000, raid = raid, inRaid = true, combat = {}, lockdown = false, encounter = false,
         far = {}, offline = {}, bags = 1, meter = meter or {}, meterOn = true, meterHidden = false,
         frames = {}, timers = {}, tickers = {}, printed = {}, hints = {}, trades = {}, menus = {},
-        tradeSlots = {}, settings = {}, spells = {[5699] = true, [6202] = true, [6201] = true},
+        tradeSlots = {}, settings = {}, casts = {}, spells = {[5699] = true, [6202] = true, [6201] = true},
     }
     function Fake.lockdown() return world.lockdown end
 
@@ -343,6 +346,21 @@ function Fake.Start(T, raid, saved, meter)
     end
     function world.click(frame, button)
         frame.scripts.OnClick(frame, button or "LeftButton")
+        world.run()
+    end
+    -- The mouse moves onto a name, and clicks whatever is on top of it.
+    function world.clickName(row, button)
+        local window = ns.Window
+        if row.scripts.OnEnter then row.scripts.OnEnter(row) end
+        if window.covered ~= row then return world.click(row, button) end
+        local cover = window.cover
+        row.scripts.OnLeave(row)
+        cover.scripts.OnEnter(cover)
+        if button ~= "RightButton" then
+            assert(cover.attributes.type1 == "spell")
+            world.casts[#world.casts + 1] = cover.attributes.spell1
+        end
+        cover.scripts.PostClick(cover, button or "LeftButton")
         world.run()
     end
     -- The game sends the event first and locks protected frames right after.

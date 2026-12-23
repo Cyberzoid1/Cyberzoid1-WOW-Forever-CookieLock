@@ -166,12 +166,12 @@ function handlers.ENCOUNTER_START()
     if ns.db.options.hideInCombat and not ns.testModel then ns.shrunk = true end
 end
 
--- This arrives just before the game locks protected frames, so the create
--- button is put away and the window hidden right now, not on the next frame.
+-- This arrives just before the game locks protected frames, so the casting
+-- buttons are put away and the window hidden right now, not on the next frame.
 function handlers.PLAYER_REGEN_DISABLED()
     ns.Game.inCombat = true
     handlers.ENCOUNTER_START()
-    ns.Window:DetachCreate()
+    ns.Window:DetachButtons()
     draw()
 end
 
@@ -212,6 +212,11 @@ function handlers.TRADE_ACCEPT_UPDATE(mine) ns.Game:TradeAccepted(mine) end
 function handlers.TRADE_CLOSED() ns.Game:TradeClosed() end
 function handlers.UI_INFO_MESSAGE(_, message) ns.Game:Message(message) end
 handlers.UI_ERROR_MESSAGE = handlers.UI_INFO_MESSAGE
+
+function handlers.ADDON_ACTION_FORBIDDEN(name, action)
+    if name == addonName then ns.Game:ActionRefused(action) end
+end
+handlers.ADDON_ACTION_BLOCKED = handlers.ADDON_ACTION_FORBIDDEN
 
 local events = CreateFrame("Frame")
 for event in pairs(handlers) do events:RegisterEvent(event) end

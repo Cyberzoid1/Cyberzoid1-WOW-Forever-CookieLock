@@ -122,6 +122,86 @@ test("the create button casts the best rank you know", function()
     equal(create.attributes.type, nil)
 end)
 
+-- Everyone needs one, and you have none.
+local function outOfStones()
+    local world = start()
+    world.slash("")
+    world.bags = 0
+    world.fire("BAG_UPDATE_DELAYED")
+    return world
+end
+
+test("with no stone, one click on a name makes one and then trades", function()
+    local world = outOfStones()
+    world.clickName(rowFor(world, "tank"))
+    equal(world.casts[1], 5699)
+    equal(#world.trades, 0, "nothing to trade yet")
+    world.wait(3)
+    world.bags = 1
+    world.fire("BAG_UPDATE_DELAYED")
+    equal(world.trades[1], "tank")
+    equal(world.ns.Window.covered, nil, "the next click trades")
+    world.fire("BAG_UPDATE_DELAYED")
+    equal(#world.trades, 1, "only once")
+end)
+
+test("with a stone, a click trades right away", function()
+    local world = start()
+    world.slash("")
+    world.clickName(rowFor(world, "tank"))
+    equal(#world.casts, 0)
+    equal(world.trades[1], "tank")
+end)
+
+test("a cast that never finished doesn't open a trade later", function()
+    local world = outOfStones()
+    world.clickName(rowFor(world, "tank"))
+    world.wait(20)
+    world.bags = 1
+    world.fire("BAG_UPDATE_DELAYED")
+    equal(#world.trades, 0)
+end)
+
+test("no stone is made for someone out of reach, or for yourself", function()
+    local world = outOfStones()
+    world.far.tank = true
+    world.clickName(rowFor(world, "tank"))
+    world.clickName(rowFor(world, "me"))
+    equal(#world.casts, 0)
+end)
+
+test("right-click still opens the menu when you have no stone", function()
+    local world = outOfStones()
+    world.clickName(rowFor(world, "tank"), "RightButton")
+    equal(#world.casts, 0)
+    equal(world.menus[1][1].text, "Korva Stone")
+end)
+
+test("if the game refuses, it asks for a second click instead", function()
+    local world = outOfStones()
+    world.fire("ADDON_ACTION_FORBIDDEN", "OtherAddon", "InitiateTrade()")
+    equal(world.ns.db.clickTwice, nil)
+    world.fire("ADDON_ACTION_FORBIDDEN", "CookieLock", "InitiateTrade()")
+    world.clickName(rowFor(world, "tank"))
+    world.bags = 1
+    world.fire("BAG_UPDATE_DELAYED")
+    equal(#world.trades, 0)
+    world.clickName(rowFor(world, "tank"))
+    equal(world.trades[1], "tank")
+end)
+
+test("a fight starting with the mouse on a name blocks nothing", function()
+    local world = outOfStones()
+    local row = rowFor(world, "tank")
+    row.scripts.OnEnter(row)
+    equal(world.ns.Window.covered, row)
+    world.enterCombat()
+    equal(world.ns.Window.covered, nil)
+    equal(world.ns.Window.frame:IsProtected(), false)
+    world.wait(3)
+    world.leaveCombat()
+end)
+
 test("the create button never gets the window blocked in combat", function()
     local world = start()
     world.settings.hideInCombat(false)

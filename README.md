@@ -9,8 +9,9 @@ Warlock healthstone tracker that shows who needs a new one after each pull and o
 - Shows your raid in a small window: green has a healthstone (a "cookie"), red needs one.
 - Keeps a mini icon on screen that counts who needs one, colored by role: red for a tank or healer, yellow for damage. Click it to open or hide the window.
 - Marks anyone who needs one on Blizzard's raid and party frames.
-- Click a name to open a trade. Right-click to correct someone or ignore them.
-- Makes a healthstone for you with the **Create stone** button.
+- Click a name to open a trade. If you have no healthstone, the same click makes one first.
+- Right-click a name to correct someone or ignore them.
+- Makes a healthstone for yourself with the **Create stone** button.
 - Keeps a cookie report for fun: who used theirs, and who died with one. It clears when you reload or log out.
 - Hides in combat, and only opens again after a pull if someone needs one.
 - Never sends chat messages.
@@ -43,6 +44,7 @@ Trades work best with an addon that places the stone for you, such as Auto Healt
 - [ ] Cookies eaten between pulls show up too
 - [ ] Uses and deaths still show up after you die early
 - [ ] Create stone makes a healthstone, and causes no blocked-action errors around fights
+- [ ] With no healthstone, one click on a name makes one and then opens the trade
 - [ ] Clicking a name opens a trade without targeting them
 - [ ] Auto Healthstone Trader places the stone inside a raid
 - [ ] Raiders have roles set

@@ -55,6 +55,18 @@ end
 -- Rows
 ----------------------------------------------------------------
 
+local function rowTooltip(owner, row)
+    local lines = {STATUS_TEXT[row.status]}
+    if owner ~= row then
+        lines[2] = ns.db.clickTwice and "Click to make a stone, then click again to trade"
+            or "Click to make a stone and trade it"
+    elseif not row.isSelf then
+        lines[2] = "Click to trade"
+    end
+    lines[#lines + 1] = "Right-click to change"
+    Style.Tooltip(owner, row.fullName, lines)
+end
+
 local function createRow(parent)
     local row = CreateFrame("Button", nil, parent)
     row:SetSize(COLUMN, ROW)
@@ -83,12 +95,14 @@ local function createRow(parent)
         end
     end)
     row:SetScript("OnEnter", function(self)
-        local lines = {STATUS_TEXT[self.status]}
-        if not self.isSelf then lines[2] = "Click to trade" end
-        lines[#lines + 1] = "Right-click to change"
-        Style.Tooltip(self, self.fullName, lines)
+        rowTooltip(self, self)
+        Window.hovered = self
+        Window:CoverHovered()
     end)
-    row:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    row:SetScript("OnLeave", function(self)
+        GameTooltip:Hide()
+        if Window.hovered == self and Window.covered ~= self then Window.hovered = nil end
+    end)
     return row
 end
 
@@ -124,6 +138,7 @@ function Window:RefreshRange()
             row.name:SetAlpha(near and 1 or 0.5)
         end
     end
+    self:CoverHovered()
 end
 
 ----------------------------------------------------------------
@@ -171,9 +186,9 @@ function Window:Create()
 end
 
 ----------------------------------------------------------------
--- The create button. Only a protected button may cast a spell, and the window
--- can't hide or resize in combat while it holds one. So the button is taken
--- out just before a fight and put back after it.
+-- The two buttons that cast Create Healthstone. Only a protected button may
+-- cast a spell, and the window can't hide or resize in combat while it holds
+-- one. So both are taken out just before a fight and put back after it.
 ----------------------------------------------------------------
 
 local function createTooltip(button)
@@ -216,7 +231,60 @@ function Window:AttachCreate()
     button:SetEnabled(spellID ~= nil)
 end
 
-function Window:DetachCreate()
+-- When you have no stone, an invisible button lies over the name under the
+-- mouse. Its click makes the stone, and the trade follows.
+local function createCover()
+    local cover = CreateFrame("Button", nil, UIParent, "SecureActionButtonTemplate")
+    cover:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    cover:SetAttribute("useOnKeyDown", false)
+    cover:SetAttribute("type1", "spell")
+    local highlight = cover:CreateTexture(nil, "HIGHLIGHT")
+    highlight:SetAllPoints()
+    highlight:SetColorTexture(1, 1, 1, 0.12)
+    cover:SetScript("PostClick", function(_, button)
+        local row = Window.covered
+        if not row then return end
+        if button == "RightButton" then openMenu(row) else ns.Game:PlanTrade(row.guid) end
+    end)
+    cover:SetScript("OnEnter", function(self)
+        if Window.covered then rowTooltip(self, Window.covered) end
+    end)
+    cover:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+        Window.hovered = nil
+        Window:Uncover()
+    end)
+    return cover
+end
+
+function Window:CoverHovered()
+    local row = self.hovered
+    if not row or not row:IsShown() or not row.guid or ns.testModel or not ns.Game:MustMakeFirst(row.guid) then
+        return self:Uncover()
+    end
+    if self.covered == row or InCombatLockdown() then return end
+    self.cover = self.cover or createCover()
+    local cover = self.cover
+    cover:SetAttribute("spell1", ns.Game:CreateSpell())
+    cover:SetParent(self.frame)
+    cover:SetFrameStrata(self.frame:GetFrameStrata())
+    cover:SetFrameLevel(row:GetFrameLevel() + 5)
+    cover:ClearAllPoints()
+    cover:SetAllPoints(row)
+    cover:Show()
+    self.covered = row
+end
+
+function Window:Uncover()
+    if not self.covered or InCombatLockdown() then return end
+    self.covered = nil
+    self.cover:Hide()
+    self.cover:ClearAllPoints()
+    self.cover:SetParent(UIParent)
+end
+
+function Window:DetachButtons()
+    self:Uncover()
     if not self.createAttached or InCombatLockdown() then return end
     self.create:Hide()
     self.create:ClearAllPoints()
