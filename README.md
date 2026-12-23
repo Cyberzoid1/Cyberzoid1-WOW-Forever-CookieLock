@@ -7,7 +7,7 @@ Warlock healthstone tracker that shows who needs a new one after each pull and o
 ## What it does
 
 - Shows your raid in a small window: green has a healthstone (a "cookie"), red needs one.
-- Shrinks to a mini icon that counts who needs one, colored by role: red for a tank or healer, yellow for damage.
+- Keeps a mini icon on screen that counts who needs one, colored by role: red for a tank or healer, yellow for damage. Click it to open or hide the window.
 - Marks anyone who needs one on Blizzard's raid and party frames.
 - Click a name to open a trade. Right-click to correct someone or ignore them.
 - Makes a healthstone for you with the **Create stone** button.
@@ -27,7 +27,7 @@ In a real raid, press **Everyone has one** before the first pull.
 
 | Command | What it does |
 | --- | --- |
-| `/cookie` | Opens or shrinks the window |
+| `/cookie` | Opens or hides the window |
 | `/cookie test` | Made-up raid on or off |
 | `/cookie report` | Cookie report on or off |
 | `/cookie settings` | Opens the settings (also under Esc, Options, AddOns) |

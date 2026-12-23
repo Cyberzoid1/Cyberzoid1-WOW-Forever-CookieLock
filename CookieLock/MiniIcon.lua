@@ -1,4 +1,5 @@
 -- The mini icon: how many raiders need a cookie, colored by how urgent it is.
+-- It stays up next to the window, and clicking it opens or hides the window.
 local _, ns = ...
 
 local Style = ns.Style
@@ -9,8 +10,7 @@ local SIZE = 36
 
 local function openMenu(owner)
     MenuUtil.CreateContextMenu(owner, function(_, menu)
-        menu:CreateCheckbox("Cookie report", function() return ns.Report:IsOpen() end,
-            function() ns.Report:Toggle() end)
+        menu:CreateButton("Cookie report", function() ns.Report:Toggle() end)
         menu:CreateButton("Settings", function() ns.Settings:Open() end)
     end)
 end
@@ -51,11 +51,11 @@ function MiniIcon:Create()
     frame:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     frame:SetScript("OnClick", function(owner, button)
         GameTooltip:Hide()
-        if button == "RightButton" then openMenu(owner) else ns.SetView("window") end
+        if button == "RightButton" then openMenu(owner) else ns.ToggleWindow() end
     end)
     frame:SetScript("OnEnter", showTooltip)
     frame:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    Style.Movable(frame, frame, "icon", {"RIGHT", "RIGHT", -260, 60})
+    Style.Movable(frame, frame, "icon", {"RIGHT", "RIGHT", -216, 115})
     frame:Hide()
 end
 

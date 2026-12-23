@@ -65,7 +65,7 @@ function Page:Create()
 
     heading("When to show")
     dropdown("afterPull", "If someone needs one after a pull, show",
-        {{"last", "Last size used"}, {"window", "Full window"}},
+        {{"last", "The window, if it was open"}, {"window", "The window, always"}},
         "If nobody needs one, only the mini icon comes back.")
     dropdown("readyCheck", "On a ready check, open the window",
         {{"off", "Off"}, {"red", "If red"}, {"yellow", "If yellow or red"}, {"anyone", "If anyone needs one"}})

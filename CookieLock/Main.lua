@@ -30,8 +30,8 @@ local function hasRaidToShow()
     return ns.testModel ~= nil or ns.isWarlock and ns.Game:InGroup()
 end
 
--- After a fight the window stays a mini icon until someone needs a cookie,
--- whatever size you left it at.
+-- After a fight the window stays hidden until someone needs a cookie, even if
+-- you left it open.
 function ns.WindowOpen()
     return ns.db.view == "window" and not ns.shrunk
 end
@@ -42,7 +42,7 @@ local function draw()
     local reportOpen = ns.Report:IsOpen() and not hiddenForCombat()
     local open = ns.visible and ns.WindowOpen()
     if not ns.Style.Locked(ns.Window.frame) then ns.Window.frame:SetShown(open) end
-    ns.MiniIcon.frame:SetShown(ns.visible and not open)
+    ns.MiniIcon.frame:SetShown(ns.visible)
     ns.Report.frame:SetShown(reportOpen)
     if ns.visible then
         ns.Window:Refresh()
@@ -62,6 +62,10 @@ end
 function ns.SetView(view)
     ns.db.view, ns.shrunk = view, false
     ns.Refresh()
+end
+
+function ns.ToggleWindow()
+    ns.SetView(ns.WindowOpen() and "icon" or "window")
 end
 
 function ns.ApplySettings()
@@ -227,7 +231,7 @@ local commands = {
             ns.Print("CookieLock shows up when your warlock is in a group. To try it now, type /cookie test.")
             return
         end
-        ns.SetView(ns.WindowOpen() and "icon" or "window")
+        ns.ToggleWindow()
     end,
     test = function() ns.ToggleTest() end,
     report = function() ns.Report:Toggle() end,
@@ -248,6 +252,6 @@ SlashCmdList.COOKIELOCK = function(message)
     if run then
         run()
     else
-        ns.Print("/cookie opens or shrinks the window. Also: /cookie test, report, settings, reset, status.")
+        ns.Print("/cookie opens or hides the window. Also: /cookie test, report, settings, reset, status.")
     end
 end

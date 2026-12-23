@@ -149,7 +149,7 @@ function Window:Create()
     self.collapse.bar:SetPoint("CENTER")
     self.collapse.bar:SetColorTexture(0.8, 0.8, 0.8, 1)
     self.collapse:SetScript("OnClick", function() ns.SetView("icon") end)
-    self.collapse:SetScript("OnEnter", function(button) Style.Tooltip(button, "Shrink to the mini icon", {}) end)
+    self.collapse:SetScript("OnEnter", function(button) Style.Tooltip(button, "Hide the window", {}) end)
     self.collapse:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
     self.count = Style.Text(frame, "GameFontHighlightSmall", "RIGHT")
