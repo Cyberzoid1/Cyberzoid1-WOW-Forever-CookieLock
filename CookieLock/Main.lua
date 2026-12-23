@@ -226,6 +226,14 @@ events:SetScript("OnEvent", function(_, event, ...)
     ns.Refresh()
 end)
 
+-- Casts come in by the hundred, so they get their own frame and only redraw
+-- when it was a healthstone.
+local casts = CreateFrame("Frame")
+casts:RegisterEvent("UNIT_SPELLCAST_SUCCEEDED")
+casts:SetScript("OnEvent", function(_, _, unit, _, spellID)
+    if ns.ready and ns.Game:CastSucceeded(unit, spellID) then ns.Refresh() end
+end)
+
 ----------------------------------------------------------------
 -- /cookie
 ----------------------------------------------------------------

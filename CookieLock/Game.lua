@@ -292,6 +292,35 @@ function Game:Tick()
 end
 
 ----------------------------------------------------------------
+-- Cast events
+----------------------------------------------------------------
+
+-- Everyone's casts arrive here. Outside a fight the spell can be read, so a
+-- cookie eaten between pulls shows at once. In a fight WoW hides which spell
+-- other players cast, unless Blizzard exempts it, and the meter fills the gap.
+-- Returns true when it was someone in the group using a healthstone.
+function Game:CastSucceeded(unit, spellID)
+    unit, spellID = plain(unit), plain(spellID)
+    if not unit or not spellID or not self.spells[spellID] then return false end
+    local guid = plain(UnitGUID(unit))
+    if not guid or not ns.model:CastSeen(guid, time()) then return false end
+    self.castsSeen = (self.castsSeen or 0) + 1
+    return true
+end
+
+-- What the game itself says about other players' healthstone casts.
+function Game:CastSecrecy()
+    local worst
+    for spellID in pairs(self.spells) do
+        local level = plain(C_Secrets.GetSpellCastSecrecy(spellID))
+        if level == Enum.SecrecyLevel.AlwaysSecret then return "always hidden" end
+        if level == Enum.SecrecyLevel.ContextuallySecret then worst = "hidden in fights" end
+        if level == Enum.SecrecyLevel.NeverSecret then worst = worst or "never hidden" end
+    end
+    return worst or "unknown"
+end
+
+----------------------------------------------------------------
 -- Trades
 ----------------------------------------------------------------
 
@@ -430,6 +459,7 @@ function Game:StatusLines()
         "Damage meter: " .. (self:MeterProblem() or "on"),
         ("Group: %d, with a role set: %d"):format(members, roles),
         ("Healthstone heals known: %d"):format(spells),
+        ("Other players' healthstone casts: %s, seen so far: %d"):format(self:CastSecrecy(), self.castsSeen or 0),
         ("Refusal message: %s"):format(tostring(ERR_TRADE_TARGET_MAX_COUNT_EXCEEDED)),
         "Waiting to read a pull: " .. (self.scanWanted and "yes" or "no")
             .. (self.scanFailed and " (the last one stayed hidden)" or ""),

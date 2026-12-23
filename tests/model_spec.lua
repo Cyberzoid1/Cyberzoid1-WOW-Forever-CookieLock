@@ -168,6 +168,65 @@ test("your own row follows your bags, not the meter", function()
 end)
 
 ----------------------------------------------------------------
+T.area = "Casts"
+
+test("seeing someone use one turns them red at once", function()
+    local model = startedModel()
+    model:CastSeen("tank", 50)
+    equal(model:Status("tank"), "needs")
+    equal(model:Report().used, 1)
+end)
+
+test("one use reported several times counts once", function()
+    local model = startedModel()
+    model:CastSeen("tank", 50)
+    model:CastSeen("tank", 50)
+    model:CastSeen("tank", 51)
+    equal(model:Report().used, 1)
+    model:CastSeen("tank", 180)
+    equal(model:Report().used, 2)
+end)
+
+test("the meter doesn't count a use that was already seen", function()
+    local model = startedModel()
+    model:PullStarted(100)
+    model:SessionSeen(1, 100)
+    model:CastSeen("tank", 130)
+    model:PullEnded(160)
+    model:ReadSession(1, {tank = 900}, {}, 162)
+    equal(model:Report().used, 1)
+    equal(model:Status("tank"), "needs")
+end)
+
+test("the meter still counts a use that wasn't seen", function()
+    local model = startedModel()
+    model:CastSeen("tank", 50)
+    model:Trade("tank", STONE, "completed", 60)
+    pull(model, 1, 100, 160, {tank = 900})
+    equal(model:Report().used, 2)
+    equal(model:Status("tank"), "needs")
+end)
+
+test("a seen use makes the order in a pull clear", function()
+    local model = startedModel()
+    model:PullStarted(100)
+    model:SessionSeen(1, 100)
+    model:CastSeen("tank", 120)
+    model:Trade("tank", STONE, "completed", 130)
+    model:PullEnded(160)
+    model:ReadSession(1, {tank = 900}, {}, 162)
+    equal(model:Status("tank"), "has", "used first, then traded")
+end)
+
+test("strangers don't count, and your own row still follows your bags", function()
+    local model = startedModel()
+    equal(model:CastSeen("stranger", 50), false)
+    model:CastSeen("me", 50)
+    equal(model:Status("me"), "has")
+    equal(model:Report().used, 1)
+end)
+
+----------------------------------------------------------------
 T.area = "Unclear cases"
 
 test("traded and used in the same pull", function()

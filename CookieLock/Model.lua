@@ -9,6 +9,11 @@ ns.Model = Model
 -- Conjured healthstones vanish, and memories go stale, after this long offline.
 local FORGET_SECONDS = 15 * 60
 
+-- One use can be reported more than once, but the cooldown is far longer.
+local SAME_CAST_SECONDS = 5
+-- How far the clock of a cast and that of a meter session may be apart.
+local CLOCK_SLACK = 2
+
 local HAVE_ONE = {has = true, assumed = true}
 local URGENCY = {green = 0, yellow = 1, red = 2}
 
@@ -41,6 +46,8 @@ function Model.New(options, ignored)
         list = {},              -- the current group, in order
         roster = {},            -- guid -> entry in list
         sessions = {},          -- damage meter sessions already seen
+        casts = {},             -- guid -> uses seen that the meter hasn't reported
+        lastCast = {},          -- guid -> the latest use seen
         report = {},            -- guid -> cookies used and died with; never saved
         names = {},             -- guid -> name, for the report; never saved
     }, Model)
@@ -237,6 +244,34 @@ function Model:Tally(guid)
     return tally
 end
 
+-- Someone was seen using a cookie, at exactly this moment. Better than the
+-- meter, which only says that it happened somewhere in a pull.
+function Model:CastSeen(guid, now)
+    local record, member = self.players[guid], self.roster[guid]
+    if not record or not member then return false end
+    local casts = self.casts[guid] or {}
+    self.casts[guid] = casts
+    if self.lastCast[guid] and now - self.lastCast[guid] < SAME_CAST_SECONDS then return false end
+    self.lastCast[guid] = now
+    casts[#casts + 1] = now
+    local tally = self:Tally(guid)
+    tally.used = tally.used + 1
+    if not member.isSelf then setStatus(record, "needs", now) end
+    return true
+end
+
+-- True when a use the meter reports was already seen as a cast.
+function Model:AlreadySeen(guid, from, to)
+    local casts = self.casts[guid] or {}
+    for index, at in ipairs(casts) do
+        if at >= from - CLOCK_SLACK and at <= to + CLOCK_SLACK then
+            table.remove(casts, index)
+            return true
+        end
+    end
+    return false
+end
+
 -- uses: guid -> healing from healthstones in this session so far.
 -- deaths: guid -> true for everyone who died in it.
 -- Safe to call again with the same session: only what is new counts.
@@ -270,7 +305,7 @@ function Model:ReadSession(id, uses, deaths, now)
     if not session.old then
         for guid in pairs(used) do
             local record, member = self.players[guid], self.roster[guid]
-            if record then
+            if record and not self:AlreadySeen(guid, from, to) then
                 local tally = self:Tally(guid)
                 tally.used = tally.used + 1
                 if not (member and member.isSelf) then
@@ -384,6 +419,7 @@ function Model:Save(now)
     return {
         savedAt = now, armed = self.armed, players = self.players,
         lastGroup = self.lastGroup, sessions = self.sessions, pull = self.pull,
+        casts = self.casts,
     }
 end
 
@@ -407,5 +443,5 @@ end
 
 -- After a reload the meter still holds the sessions read before it.
 function Model:RestoreSessions(saved)
-    self.sessions, self.pull = saved.sessions or {}, saved.pull
+    self.sessions, self.pull, self.casts = saved.sessions or {}, saved.pull, saved.casts or {}
 end

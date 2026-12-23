@@ -207,7 +207,11 @@ function Fake.Start(T, raid, saved, meter)
             GetItemCount = function(itemID) return itemID == 19012 and world.bags or 0 end,
             RequestLoadItemDataByID = function() end,
         },
-        Enum = {DamageMeterType = {HealingDone = 2, Deaths = 9}},
+        Enum = {
+            DamageMeterType = {HealingDone = 2, Deaths = 9},
+            SecrecyLevel = {NeverSecret = 0, AlwaysSecret = 1, ContextuallySecret = 2},
+        },
+        C_Secrets = {GetSpellCastSecrecy = function() return world.secrecy or 2 end},
         MenuUtil = {CreateContextMenu = function(owner, build)
             local menu = {}
             for _, kind in ipairs({"Title", "Button", "Checkbox", "Radio", "Divider"}) do
@@ -339,6 +343,11 @@ function Fake.Start(T, raid, saved, meter)
             for _, tick in ipairs(world.tickers) do tick() end
             world.run()
         end
+    end
+    -- Someone uses a healthstone. In a fight the game hides what it was.
+    function world.eat(unit)
+        local hidden = world.lockdown and unit ~= "player"
+        world.fire("UNIT_SPELLCAST_SUCCEEDED", unit, HIDDEN, hidden and HIDDEN or 5555)
     end
     function world.slash(text)
         env.SlashCmdList.COOKIELOCK(text)

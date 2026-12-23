@@ -267,6 +267,44 @@ test("a cookie eaten between pulls is picked up", function()
     equal(world.ns.model:Status("dps"), "needs")
 end)
 
+test("a cookie eaten out of combat shows at once", function()
+    local world = start()
+    press(world, "everyone")
+    world.eat("raid2")
+    equal(world.ns.model:Status("tank"), "needs")
+    equal(world.ns.MiniIcon.count.text, "1", "drawn right away")
+    world.fire("UNIT_SPELLCAST_SUCCEEDED", "raid3", Fake.HIDDEN, 1)
+    equal(world.ns.model:Status("heal"), "assumed", "some other spell")
+end)
+
+test("a hidden cast in a fight is left to the meter, and counted once", function()
+    local world = start()
+    press(world, "everyone")
+    world.enterCombat()
+    world.meter[1] = {uses = {tank = 900}, deaths = {}}
+    world.eat("raid2")
+    equal(world.ns.model:Status("tank"), "assumed")
+    world.eat("player")
+    world.meter[1].uses.me = 900
+    world.wait(20)
+    world.leaveCombat()
+    world.wait(5)
+    equal(world.ns.model:Status("tank"), "needs")
+    equal(world.ns.model:Report().used, 2, "the tank and you, once each")
+end)
+
+test("status says what the game lets addons see of casts", function()
+    local world = start()
+    world.slash("status")
+    local text = table.concat(world.printed, "\n")
+    equal(text:match("healthstone casts: ([%a ]+)"), "hidden in fights")
+    world.secrecy = 0
+    world.printed = {}
+    world.slash("status")
+    text = table.concat(world.printed, "\n")
+    equal(text:match("healthstone casts: ([%a ]+)"), "never hidden")
+end)
+
 test("a refused stone counts, and other items make it unclear", function()
     local world = start()
     local refusal = world.env.ERR_TRADE_TARGET_MAX_COUNT_EXCEEDED
