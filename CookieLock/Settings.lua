@@ -1,10 +1,31 @@
 -- The settings page, in WoW's own menu: Esc, Options, AddOns, CookieLock.
+-- The controls are CookieLock's own. WoW's dropdowns run an addon's code while
+-- they build their menu, which makes every menu after it fail in raids.
 local _, ns = ...
 
-local Page = {}
+local Style = ns.Style
+local Page = {controls = {}}
 ns.Settings = Page
 
+local LEFT, CONTROL, WIDTH, ROW, HEADING = 16, 300, 220, 23, 27
+
 local COLORS = {{"red", "Red"}, {"yellow", "Yellow"}, {"green", "Stay green"}}
+
+function Page:Set(key, value)
+    ns.db.options[key] = value
+    ns.ApplySettings()
+    self:Refresh()
+end
+
+function Page:Refresh()
+    for _, control in pairs(self.controls) do control.show() end
+end
+
+local function explain(control, title, text)
+    if not text then return end
+    control:SetScript("OnEnter", function(self) Style.Tooltip(self, title, {text}) end)
+    control:SetScript("OnLeave", function() GameTooltip:Hide() end)
+end
 
 local function openIgnoredList()
     local items = {}
@@ -23,71 +44,132 @@ local function openIgnoredList()
 end
 
 function Page:Create()
-    local category, layout = Settings.RegisterVerticalLayoutCategory("CookieLock")
-    self.category = category
+    local frame = CreateFrame("Frame")
+    self.frame = frame
+    local y = -12
 
-    local function register(key, name)
-        local default = ns.Model.defaults[key]
-        local setting = Settings.RegisterAddOnSetting(category, "CookieLock_" .. key, key,
-            ns.db.options, type(default), name, default)
-        setting:SetValueChangedCallback(function() ns.ApplySettings() end)
-        return setting
+    local function label(text, font, x)
+        local line = Style.Text(frame, font)
+        line:SetPoint("TOPLEFT", x, y - 4)
+        line:SetText(text)
     end
-    local function heading(name)
-        layout:AddInitializer(CreateSettingsListSectionHeaderInitializer(name))
+    local function heading(text)
+        y = y - 6
+        label(text, "GameFontNormal", LEFT)
+        y = y - HEADING + 6
     end
-    local function dropdown(key, name, choices, tooltip)
-        Settings.CreateDropdown(category, register(key, name), function()
-            local container = Settings.CreateControlTextContainer()
-            for _, choice in ipairs(choices) do container:Add(choice[1], choice[2]) end
-            return container:GetData()
-        end, tooltip)
+    local function button(text, width, x)
+        local control = Style.Button(frame, text, width)
+        control:SetPoint("TOPLEFT", x, y - 1)
+        return control
+    end
+
+    -- A button that shows the current choice and lists the others.
+    local function choice(key, name, choices, tooltip)
+        label(name, "GameFontHighlight", LEFT + 10)
+        local control = button("", WIDTH, CONTROL)
+        control:SetScript("OnClick", function()
+            local items = {{title = name}}
+            for index, entry in ipairs(choices) do
+                items[index + 1] = {
+                    text = entry[2], checked = ns.db.options[key] == entry[1],
+                    click = function() Page:Set(key, entry[1]) end,
+                }
+            end
+            ns.Menu:Open(items)
+        end)
+        explain(control, name, tooltip)
+        self.controls[key] = {button = control, show = function()
+            for _, entry in ipairs(choices) do
+                if entry[1] == ns.db.options[key] then control:SetText(entry[2]) end
+            end
+        end}
+        y = y - ROW
     end
     local function checkbox(key, name, tooltip)
-        Settings.CreateCheckbox(category, register(key, name), tooltip)
+        label(name, "GameFontHighlight", LEFT + 10)
+        local control = CreateFrame("CheckButton", nil, frame, "UICheckButtonTemplate")
+        control:SetSize(24, 24)
+        control:SetPoint("TOPLEFT", CONTROL - 3, y + 1)
+        control:SetScript("OnClick", function() Page:Set(key, not ns.db.options[key]) end)
+        explain(control, name, tooltip)
+        self.controls[key] = {button = control, show = function()
+            control:SetChecked(ns.db.options[key])
+        end}
+        y = y - ROW
     end
-    local function slider(key, name, low, high, step, suffix)
-        local options = Settings.CreateSliderOptions(low, high, step)
-        options:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right,
-            function(value) return value .. suffix end)
-        Settings.CreateSlider(category, register(key, name), options)
+    -- Two buttons with the number between them.
+    local function stepper(key, name, low, high, step, suffix)
+        label(name, "GameFontHighlight", LEFT + 10)
+        local less, more = button("-", 26, CONTROL), button("+", 26, CONTROL + 96)
+        local value = Style.Text(frame, "GameFontHighlight", "CENTER")
+        value:SetPoint("TOPLEFT", CONTROL + 28, y - 4)
+        value:SetWidth(66)
+        local function change(by)
+            Page:Set(key, math.max(low, math.min(high, ns.db.options[key] + by)))
+        end
+        less:SetScript("OnClick", function() change(-step) end)
+        more:SetScript("OnClick", function() change(step) end)
+        self.controls[key] = {button = more, less = less, value = value, show = function()
+            value:SetText(ns.db.options[key] .. suffix)
+            less:SetEnabled(ns.db.options[key] > low)
+            more:SetEnabled(ns.db.options[key] < high)
+        end}
+        y = y - ROW
     end
+
+    label("CookieLock", "GameFontNormalLarge", LEFT)
+    y = y - 22
 
     heading("Mini icon color")
-    dropdown("colorBy", "Color by", {{"role", "Role"}, {"share", "Share of the raid"}},
+    choice("colorBy", "Color by", {{"role", "Role"}, {"share", "Share of the raid"}},
         "Role uses the three colors below, and the most urgent one wins. "
         .. "Share of the raid is yellow up to a third of the raid, and red above that.")
-    dropdown("tankColor", "Tank needs one", COLORS)
-    dropdown("healerColor", "Healer needs one", COLORS)
-    dropdown("damageColor", "Damage needs one", COLORS, "Raiders with no role count as damage.")
+    choice("tankColor", "Tank needs one", COLORS)
+    choice("healerColor", "Healer needs one", COLORS)
+    choice("damageColor", "Damage needs one", COLORS, "Raiders with no role count as damage.")
 
     heading("When to show")
-    dropdown("afterPull", "If someone needs one after a pull, show",
+    choice("afterPull", "If someone needs one after a pull, show",
         {{"last", "The window, if it was open"}, {"window", "The window, always"}},
         "If nobody needs one, only the mini icon comes back.")
-    dropdown("readyCheck", "On a ready check, open the window",
+    choice("readyCheck", "On a ready check, open the window",
         {{"off", "Off"}, {"red", "If red"}, {"yellow", "If yellow or red"}, {"anyone", "If anyone needs one"}})
     checkbox("hideInCombat", "Hide in combat")
 
     heading("Raid and party frames")
     checkbox("stones", "Show a stone on their frame", "Marks anyone who needs a cookie.")
-    dropdown("stoneClick", "Clicking a stone", {{"window", "Opens the window"}, {"trade", "Starts a trade"}})
-    slider("stoneSize", "Stone size", 10, 24, 1, " px")
-    dropdown("stoneCorner", "Stone corner", {
+    choice("stoneClick", "Clicking a stone", {{"window", "Opens the window"}, {"trade", "Starts a trade"}})
+    stepper("stoneSize", "Stone size", 10, 24, 1, " px")
+    choice("stoneCorner", "Stone corner", {
         {"BOTTOMRIGHT", "Bottom right"}, {"BOTTOMLEFT", "Bottom left"},
         {"TOPRIGHT", "Top right"}, {"TOPLEFT", "Top left"},
     })
 
     heading("Ignored players")
-    dropdown("ignoredTrade", "If they take a cookie", {{"stop", "Stop ignoring"}, {"keep", "Keep ignoring"}})
-    layout:AddInitializer(CreateSettingsButtonInitializer("Ignored players", "Show list",
-        openIgnoredList, "See who is ignored, and remove anyone.", true))
+    choice("ignoredTrade", "If they take a cookie", {{"stop", "Stop ignoring"}, {"keep", "Keep ignoring"}})
+    label("Who is ignored", "GameFontHighlight", LEFT + 10)
+    self.ignoredList = button("Show list", WIDTH, CONTROL)
+    self.ignoredList:SetScript("OnClick", openIgnoredList)
+    y = y - ROW
 
     heading("Window")
-    slider("scale", "Scale", 70, 130, 5, "%")
+    stepper("scale", "Scale", 70, 130, 5, "%")
     checkbox("locked", "Lock position")
+    self.height = -y
 
-    Settings.RegisterAddOnCategory(category)
+    -- WoW calls these from the settings window.
+    frame.OnRefresh = function() Page:Refresh() end
+    frame.OnCommit = function() end
+    frame.OnDefault = function()
+        for key, value in pairs(ns.Model.defaults) do ns.db.options[key] = value end
+        ns.ApplySettings()
+        Page:Refresh()
+    end
+    self:Refresh()
+
+    self.category = Settings.RegisterCanvasLayoutCategory(frame, "CookieLock")
+    Settings.RegisterAddOnCategory(self.category)
 end
 
 function Page:Open()

@@ -380,6 +380,35 @@ test("the right-click menu corrects and ignores", function()
     equal(world.menu().title, "Nobody is ignored")
 end)
 
+test("the settings page changes and shows every kind of setting", function()
+    local world = start()
+    local controls, options = world.ns.Settings.controls, world.ns.db.options
+    equal(controls.tankColor.button.text, "Red")
+    world.click(controls.tankColor.button)
+    equal(world.menu().Red.item.checked, true)
+    world.click(world.menu().Yellow)
+    equal(options.tankColor, "yellow")
+    equal(controls.tankColor.button.text, "Yellow")
+
+    world.click(controls.locked.button)
+    equal(options.locked, true)
+    equal(controls.locked.button.checked, true)
+
+    for _ = 1, 10 do world.click(controls.scale.button) end
+    equal(options.scale, 130, "stops at the top")
+    equal(controls.scale.button.enabled, false)
+    world.click(controls.scale.less)
+    equal(controls.scale.value.text, "125%")
+
+    world.ns.Settings.frame.OnDefault()
+    equal(options.tankColor, "red")
+    equal(options.scale, 100)
+    equal(controls.locked.button.checked, false)
+    for key in pairs(world.ns.Model.defaults) do
+        equal(controls[key] ~= nil, true, "a control for " .. key)
+    end
+end)
+
 test("the menu closes on a click elsewhere, and when a fight starts", function()
     local world = start()
     world.slash("")
@@ -529,7 +558,9 @@ test("it never sends chat or addon messages, or opens built-in menus", function(
             local code = handle:read("*a")
             handle:close()
             equal(code:match("Send%a*Message"), nil, file)
-            equal(code:match("MenuUtil"), nil, file .. ": built-in menus break in raids")
+            for _, name in ipairs({"MenuUtil", "CreateDropdown", "DropdownTemplate", "UIDropDownMenu"}) do
+                equal(code:match(name), nil, file .. ": built-in menus break in raids")
+            end
         end
     end
 end)

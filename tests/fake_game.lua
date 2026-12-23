@@ -20,7 +20,7 @@ local METHODS = set([[
     SetNormalFontObject SetPoint SetScale SetScript SetShown SetSize SetTexCoord SetText SetTextColor
     SetTexture SetVertexColor SetWidth SetWordWrap Show StartMoving StopMovingOrSizing
     SetOwner AddLine AddMessage SetMotionScriptsWhileDisabled SetDisabledFontObject
-    SetFontObject GetStringWidth GetEffectiveScale IsMouseOver UnregisterEvent
+    SetFontObject GetStringWidth GetEffectiveScale IsMouseOver UnregisterEvent SetChecked
 ]])
 
 local widget = {}
@@ -65,6 +65,7 @@ function behavior.SetAttribute(self, name, value)
     self.attributes = self.attributes or {}
     self.attributes[name] = value
 end
+function behavior.SetChecked(self, on) self.checked = on end
 function behavior.SetEnabled(self, enabled) self.enabled = enabled end
 function behavior.SetParent(self, parent)
     checkAllowed(self)
@@ -133,7 +134,7 @@ function Fake.Start(T, raid, saved, meter)
         now = 1000, raid = raid, inRaid = true, combat = {}, lockdown = false, encounter = false,
         far = {}, offline = {}, bags = 1, meter = meter or {}, meterOn = true, meterHidden = false,
         frames = {}, timers = {}, tickers = {}, printed = {}, hints = {}, trades = {},
-        tradeSlots = {}, settings = {}, casts = {}, spells = {[5699] = true, [6202] = true, [6201] = true},
+        tradeSlots = {}, casts = {}, spells = {[5699] = true, [6202] = true, [6201] = true},
     }
     function Fake.lockdown() return world.lockdown end
 
@@ -218,7 +219,6 @@ function Fake.Start(T, raid, saved, meter)
         },
         C_Secrets = {GetSpellCastSecrecy = function() return world.secrecy or 2 end},
         GetCursorPosition = function() return 400, 300 end,
-        MinimalSliderWithSteppersMixin = {Label = {Right = 1}},
         CookieLockDB = saved,
     }
 
@@ -261,32 +261,13 @@ function Fake.Start(T, raid, saved, meter)
 
     local category = {GetID = function() return 7 end}
     env.Settings = {
-        RegisterVerticalLayoutCategory = function() return category, {AddInitializer = function() end} end,
-        RegisterAddOnSetting = function(_, _, key, storage, kind, name, default)
-            assert(type(default) == kind and type(storage[key]) == kind, name)
-            local setting = {}
-            function setting.SetValueChangedCallback(_, run)
-                world.settings[key] = function(value) storage[key] = value; run(setting, value) end
-            end
-            return setting
+        RegisterCanvasLayoutCategory = function(frame, name)
+            assert(frame.OnRefresh and frame.OnCommit and frame.OnDefault and name == "CookieLock")
+            return category
         end,
-        CreateControlTextContainer = function()
-            local data = {}
-            return {Add = function(_, value) data[#data + 1] = value end, GetData = function() return data end}
-        end,
-        CreateDropdown = function(_, _, options) assert(#options() > 1) end,
-        CreateCheckbox = function() end,
-        CreateSliderOptions = function() return {SetLabelFormatter = function() end} end,
-        CreateSlider = function() end,
         RegisterAddOnCategory = function() world.settingsRegistered = true end,
         OpenToCategory = function(id) world.openedCategory = id end,
     }
-    env.CreateSettingsListSectionHeaderInitializer = function() return {} end
-    env.CreateSettingsButtonInitializer = function(_, _, click, _, searchable)
-        assert(searchable ~= nil)
-        world.showIgnored = click
-        return {}
-    end
 
     -- Anything the addon reads that isn't above, or writes by accident, fails.
     for name, value in pairs(_G) do
@@ -351,6 +332,14 @@ function Fake.Start(T, raid, saved, meter)
         frame.scripts.OnClick(frame, button or "LeftButton")
         world.run()
     end
+    -- world.settings.scale(80) changes a setting.
+    world.settings = setmetatable({}, {__index = function(_, key)
+        return function(value)
+            ns.Settings:Set(key, value)
+            world.run()
+        end
+    end})
+    function world.showIgnored() world.click(ns.Settings.ignoredList) end
     -- What the open menu offers, by its text.
     function world.menu()
         assert(ns.Menu:IsOpen(), "no menu is open")
