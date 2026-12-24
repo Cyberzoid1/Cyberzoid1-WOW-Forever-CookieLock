@@ -295,6 +295,7 @@ function Fake.Start(T, raid, saved, meter)
                 chunk = assert(loadfile(path, "t", env))
             end
             chunk("CookieLock", ns)
+            if file == "Game.lua" and Fake.readsMeter ~= nil then ns.Game.readsMeter = Fake.readsMeter end
         end
     end
     world.ns, world.env = ns, env

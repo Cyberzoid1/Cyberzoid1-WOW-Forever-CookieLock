@@ -220,7 +220,10 @@ end
 handlers.ADDON_ACTION_BLOCKED = handlers.ADDON_ACTION_FORBIDDEN
 
 local events = CreateFrame("Frame")
-for event in pairs(handlers) do events:RegisterEvent(event) end
+for event in pairs(handlers) do
+    -- The meter reports many times a second in a fight, so only listen if it's used.
+    if ns.Game.readsMeter or not event:find("^DAMAGE_METER") then events:RegisterEvent(event) end
+end
 events:SetScript("OnEvent", function(_, event, ...)
     if event ~= "ADDON_LOADED" and not ns.ready then return end
     handlers[event](...)

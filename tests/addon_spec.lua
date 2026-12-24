@@ -13,7 +13,17 @@ local function raid()
     }
 end
 
-local function start(saved, meter) return Fake.Start(T, raid(), saved, meter) end
+-- Most tests keep the damage meter on, so it still works when it's needed again.
+local function start(saved, meter)
+    Fake.readsMeter = true
+    return Fake.Start(T, raid(), saved, meter)
+end
+
+-- The addon as it ships.
+local function startAsShipped()
+    Fake.readsMeter = nil
+    return Fake.Start(T, raid())
+end
 
 local function press(world, button)
     world.click(world.ns.Window[button])
@@ -303,6 +313,28 @@ test("status says what the game lets addons see of casts", function()
     world.slash("status")
     text = table.concat(world.printed, "\n")
     equal(text:match("healthstone casts: ([%a ]+)"), "never hidden")
+end)
+
+test("as shipped, the meter is never read and casts alone turn people red", function()
+    local world = startAsShipped()
+    for name in pairs(world.env.C_DamageMeter) do
+        world.env.C_DamageMeter[name] = function() error("the meter was read") end
+    end
+    world.slash("")
+    press(world, "everyone")
+    world.meterOn = false
+    world.enterCombat()
+    world.fire("DAMAGE_METER_COMBAT_SESSION_UPDATED", 2, 1)
+    -- A cast the game doesn't hide.
+    world.fire("UNIT_SPELLCAST_SUCCEEDED", "raid2", Fake.HIDDEN, 5555)
+    world.wait(20)
+    world.leaveCombat()
+    world.wait(5)
+    equal(world.ns.model:Status("tank"), "needs")
+    equal(world.ns.Window.frame.shown, true, "the window still comes back")
+    equal(world.ns.Window.count.text, "1 needs one", "no warning about the meter")
+    world.slash("status")
+    equal(table.concat(world.printed, "\n"):match("Damage meter: ([%a ]+)"), "not used")
 end)
 
 test("a refused stone counts, and other items make it unclear", function()

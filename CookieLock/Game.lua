@@ -3,6 +3,10 @@
 local _, ns = ...
 
 local Game = {spells = {}, dirty = {}}
+
+-- Off for now: only cast events are used, so a cookie eaten in a fight is missed
+-- if WoW hides the cast. Set to true to read the damage meter after pulls again.
+Game.readsMeter = false
 ns.Game = Game
 
 ns.ICON = "Interface\\Icons\\INV_Stone_04"
@@ -173,6 +177,7 @@ end
 ----------------------------------------------------------------
 
 function Game:MeterProblem()
+    if not self.readsMeter then return nil end
     if not C_DamageMeter then return "WoW's damage meter is missing" end
     if plain(C_CVar.GetCVarBool("damageMeterEnabled")) == false then
         return "WoW's damage meter is off"
@@ -180,6 +185,7 @@ function Game:MeterProblem()
 end
 
 local function sessionIDs()
+    if not Game.readsMeter then return {} end
     local available = query(C_DamageMeter.GetAvailableCombatSessions)
     if not available then return nil end
     local ids = {}
@@ -456,7 +462,7 @@ function Game:StatusLines()
     local spells = 0
     for _ in pairs(self.spells) do spells = spells + 1 end
     local lines = {
-        "Damage meter: " .. (self:MeterProblem() or "on"),
+        "Damage meter: " .. (not self.readsMeter and "not used" or self:MeterProblem() or "on"),
         ("Group: %d, with a role set: %d"):format(members, roles),
         ("Healthstone heals known: %d"):format(spells),
         ("Other players' healthstone casts: %s, seen so far: %d"):format(self:CastSecrecy(), self.castsSeen or 0),
