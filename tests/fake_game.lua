@@ -295,7 +295,6 @@ function Fake.Start(T, raid, saved, meter)
                 chunk = assert(loadfile(path, "t", env))
             end
             chunk("CookieLock", ns)
-            if file == "Game.lua" and Fake.readsMeter ~= nil then ns.Game.readsMeter = Fake.readsMeter end
         end
     end
     world.ns, world.env = ns, env
@@ -383,7 +382,6 @@ function Fake.Start(T, raid, saved, meter)
     function world.pull(id, uses, deaths)
         world.enterCombat()
         world.meter[id] = {uses = uses or {}, deaths = deaths or {}}
-        world.fire("DAMAGE_METER_COMBAT_SESSION_UPDATED", 2, id)
         world.wait(30)
         world.leaveCombat()
     end

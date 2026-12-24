@@ -185,18 +185,9 @@ function handlers.PLAYER_REGEN_ENABLED()
     ns.Game:WantScan()
 end
 
-function handlers.DAMAGE_METER_COMBAT_SESSION_UPDATED(_, sessionID)
-    sessionID = ns.Plain(sessionID)
-    if sessionID then
-        ns.model:SessionSeen(sessionID, time())
-        ns.Game.dirty[sessionID] = true
-    end
-    if not ns.Game.scanWanted then ns.Game:WantScan() end
-end
-
 function handlers.DAMAGE_METER_RESET()
     ns.model:ForgetSessions()
-    ns.Game.dirty = {}
+    ns.Game.lastRead = nil
 end
 
 function handlers.READY_CHECK()
@@ -220,10 +211,7 @@ end
 handlers.ADDON_ACTION_BLOCKED = handlers.ADDON_ACTION_FORBIDDEN
 
 local events = CreateFrame("Frame")
-for event in pairs(handlers) do
-    -- The meter reports many times a second in a fight, so only listen if it's used.
-    if ns.Game.readsMeter or not event:find("^DAMAGE_METER") then events:RegisterEvent(event) end
-end
+for event in pairs(handlers) do events:RegisterEvent(event) end
 events:SetScript("OnEvent", function(_, event, ...)
     if event ~= "ADDON_LOADED" and not ns.ready then return end
     handlers[event](...)

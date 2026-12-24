@@ -13,17 +13,7 @@ local function raid()
     }
 end
 
--- Most tests keep the damage meter on, so it still works when it's needed again.
-local function start(saved, meter)
-    Fake.readsMeter = true
-    return Fake.Start(T, raid(), saved, meter)
-end
-
--- The addon as it ships.
-local function startAsShipped()
-    Fake.readsMeter = nil
-    return Fake.Start(T, raid())
-end
+local function start(saved, meter) return Fake.Start(T, raid(), saved, meter) end
 
 local function press(world, button)
     world.click(world.ns.Window[button])
@@ -266,13 +256,13 @@ test("hidden names in a fight don't empty the window", function()
     equal(#world.ns.model.list, 5)
 end)
 
-test("a cookie eaten between pulls is picked up", function()
+test("a cookie added to an old pull is picked up after the next one", function()
     local world = start()
     press(world, "everyone")
     world.pull(1, {heal = 300})
     world.wait(5)
     world.meter[1].uses.dps = 900
-    world.fire("DAMAGE_METER_COMBAT_SESSION_UPDATED", 2, 1)
+    world.pull(2, {})
     world.wait(5)
     equal(world.ns.model:Status("dps"), "needs")
 end)
@@ -315,26 +305,22 @@ test("status says what the game lets addons see of casts", function()
     equal(text:match("healthstone casts: ([%a ]+)"), "never hidden")
 end)
 
-test("as shipped, the meter is never read and casts alone turn people red", function()
-    local world = startAsShipped()
-    for name in pairs(world.env.C_DamageMeter) do
-        world.env.C_DamageMeter[name] = function() error("the meter was read") end
-    end
-    world.slash("")
+test("the meter is left alone during a fight and read once after it", function()
+    local world = start()
     press(world, "everyone")
-    world.meterOn = false
-    world.enterCombat()
-    world.fire("DAMAGE_METER_COMBAT_SESSION_UPDATED", 2, 1)
-    -- A cast the game doesn't hide.
-    world.fire("UNIT_SPELLCAST_SUCCEEDED", "raid2", Fake.HIDDEN, 5555)
-    world.wait(20)
-    world.leaveCombat()
-    world.wait(5)
+    local api, reads = world.env.C_DamageMeter, 0
+    for name, call in pairs(api) do
+        api[name] = function(...)
+            assert(not world.lockdown, "the meter was read during a fight")
+            if name == "GetAvailableCombatSessions" then reads = reads + 1 end
+            return call(...)
+        end
+    end
+    world.pull(1, {tank = 900})
+    reads = 0
+    world.wait(30)
     equal(world.ns.model:Status("tank"), "needs")
-    equal(world.ns.Window.frame.shown, true, "the window still comes back")
-    equal(world.ns.Window.count.text, "1 needs one", "no warning about the meter")
-    world.slash("status")
-    equal(table.concat(world.printed, "\n"):match("Damage meter: ([%a ]+)"), "not used")
+    equal(reads, 1)
 end)
 
 test("a refused stone counts, and other items make it unclear", function()
