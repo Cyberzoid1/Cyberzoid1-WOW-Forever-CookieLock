@@ -295,10 +295,10 @@ function Window:DetachButtons()
     self.createAttached = false
 end
 
-function Window:Refresh()
+function Window:Refresh(summary)
     self:AttachCreate()
     local model = ns.Shown()
-    local groups, summary = model:Groups(), model:Summary()
+    local groups = model:Groups()
     local used, tallest = 0, 1
     for column, group in ipairs(groups) do
         tallest = math.max(tallest, #group)

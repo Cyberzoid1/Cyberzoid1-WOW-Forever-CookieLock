@@ -128,21 +128,27 @@ function Game:ReadRoster()
         ns.saved = nil
         self:ReadBags()
     end
+    ns.Refresh()
 end
 
 ----------------------------------------------------------------
 -- Healthstones
 ----------------------------------------------------------------
 
-function Game:LoadSpells(request)
-    for itemID, known in pairs(STONES) do
-        local _, spellID = C_Item.GetItemSpell(itemID)
-        spellID = plain(spellID) or known
-        if spellID then
-            self.spells[spellID] = true
-        end
-        if request then C_Item.RequestLoadItemDataByID(itemID) end
+-- Item data can arrive late; asking for it makes the game send it.
+function Game:LoadSpells()
+    for itemID in pairs(STONES) do
+        self:LoadSpell(itemID)
+        C_Item.RequestLoadItemDataByID(itemID)
     end
+end
+
+function Game:LoadSpell(itemID)
+    local known = STONES[itemID]
+    if known == nil then return end
+    local _, spellID = C_Item.GetItemSpell(itemID)
+    spellID = plain(spellID) or known
+    if spellID then self.spells[spellID] = true end
 end
 
 function Game:IsStone(itemID)
@@ -163,8 +169,9 @@ function Game:ReadBags()
         if not count then return end
         total = total + count
     end
-    self.ownStones = total
     ns.model:SetOwnCount(total, time())
+    if total ~= self.ownStones then ns.Refresh() end
+    self.ownStones = total
     if total > 0 then self:TradePlanned() end
 end
 
@@ -179,21 +186,30 @@ function Game:MeterProblem()
     end
 end
 
+-- The sessions worth reading, oldest first: the last one read, which may have
+-- grown, and everything after it.
 local function sessionIDs()
     local available = query(C_DamageMeter.GetAvailableCombatSessions)
     if not available then return nil end
-    local ids = {}
+    local ids, lastRead, newest = {}, ns.model.lastRead or 0, nil
     for _, entry in ipairs(available) do
         local id = plain(entry.sessionID)
         if not id then return nil end
-        ids[#ids + 1] = id
+        newest = math.max(newest or id, id)
+        if id >= lastRead then ids[#ids + 1] = id end
+    end
+    if newest and newest < lastRead then
+        -- The meter started counting from one again.
+        ns.model:ForgetSessions()
+        return sessionIDs()
     end
     table.sort(ids)
     return ids
 end
 
 function Game:SkipOldSessions()
-    ns.model:SkipSessions(sessionIDs() or {}, time())
+    local ids = sessionIDs()
+    if ids and #ids > 0 then ns.model:SkipSessions(ids[#ids], time()) end
 end
 
 function Game:NoteSessions()
@@ -235,19 +251,14 @@ function Game:ReadDeaths(sessionID)
     return deaths
 end
 
--- Reads what is new since the last pull. The session read last is looked at
--- again, in case it grew. True when everything was readable.
+-- Reads what is new since the last pull. True when everything was readable.
 function Game:Scan()
     local ids = sessionIDs()
     if not ids then return false end
-    ns.model:KeepSessions(ids)
     for _, id in ipairs(ids) do
-        if id >= (self.lastRead or 0) then
-            local uses = self:ReadUses(id)
-            if not uses then return false end
-            ns.model:ReadSession(id, uses, self:ReadDeaths(id), time())
-            self.lastRead = id
-        end
+        local uses = self:ReadUses(id)
+        if not uses then return false end
+        ns.model:ReadSession(id, uses, self:ReadDeaths(id), time())
     end
     return true
 end
@@ -258,10 +269,7 @@ end
 
 -- Called every second.
 function Game:Tick()
-    if self.rosterPending then
-        self:ReadRoster()
-        ns.Refresh()
-    end
+    if self.rosterPending then self:ReadRoster() end
     if not self.scanWanted or not C_DamageMeter then return end
     if self:GroupFighting() then
         self.scanAt = nil
@@ -285,35 +293,6 @@ function Game:Tick()
         end
     end
     ns.Refresh()
-end
-
-----------------------------------------------------------------
--- Cast events
-----------------------------------------------------------------
-
--- Everyone's casts arrive here. Outside a fight the spell can be read, so a
--- cookie eaten between pulls shows at once. In a fight WoW hides which spell
--- other players cast, unless Blizzard exempts it, and the meter fills the gap.
--- Returns true when it was someone in the group using a healthstone.
-function Game:CastSucceeded(unit, spellID)
-    unit, spellID = plain(unit), plain(spellID)
-    if not unit or not spellID or not self.spells[spellID] then return false end
-    local guid = plain(UnitGUID(unit))
-    if not guid or not ns.model:CastSeen(guid, time()) then return false end
-    self.castsSeen = (self.castsSeen or 0) + 1
-    return true
-end
-
--- What the game itself says about other players' healthstone casts.
-function Game:CastSecrecy()
-    local worst
-    for spellID in pairs(self.spells) do
-        local level = plain(C_Secrets.GetSpellCastSecrecy(spellID))
-        if level == Enum.SecrecyLevel.AlwaysSecret then return "always hidden" end
-        if level == Enum.SecrecyLevel.ContextuallySecret then worst = "hidden in fights" end
-        if level == Enum.SecrecyLevel.NeverSecret then worst = worst or "never hidden" end
-    end
-    return worst or "unknown"
 end
 
 ----------------------------------------------------------------
@@ -435,7 +414,7 @@ function Game:Message(message)
     local member = ns.model.roster[trade.guid]
     local settled = member and not InCombatLockdown()
         and plain(UnitAffectingCombat(member.unit)) == false
-    ns.model:Trade(trade.guid, offer, result, time(), settled)
+    if ns.model:Trade(trade.guid, offer, result, time(), settled) then ns.Refresh() end
     if result == "completed" then self.trade = nil end
 end
 
@@ -455,7 +434,6 @@ function Game:StatusLines()
         "Damage meter: " .. (self:MeterProblem() or "on"),
         ("Group: %d, with a role set: %d"):format(members, roles),
         ("Healthstone heals known: %d"):format(spells),
-        ("Other players' healthstone casts: %s, seen so far: %d"):format(self:CastSecrecy(), self.castsSeen or 0),
         ("Refusal message: %s"):format(tostring(ERR_TRADE_TARGET_MAX_COUNT_EXCEEDED)),
         "Waiting to read a pull: " .. (self.scanWanted and "yes" or "no")
             .. (self.scanFailed and " (the last one stayed hidden)" or ""),
@@ -464,7 +442,7 @@ function Game:StatusLines()
         lines[#lines + 1] = "Meter sessions: hidden right now"
         return lines
     end
-    lines[#lines + 1] = ("Meter sessions: %d"):format(#ids)
+    if #ids == 0 then lines[#lines + 1] = "Meter sessions: none yet" end
     local latest = ids[#ids]
     if latest then
         local uses, deaths, used, died = self:ReadUses(latest), self:ReadDeaths(latest), 0, 0

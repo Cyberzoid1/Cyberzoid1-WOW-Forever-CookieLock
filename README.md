@@ -16,7 +16,7 @@ Warlock healthstone tracker that shows who needs a new one after each pull and o
 - Hides in combat, and only opens again after a pull if someone needs one.
 - Never sends chat messages.
 
-CookieLock learns from your own trades and from WoW's built-in damage meter, which has to be on. During a fight WoW hides which spells other players cast, so CookieLock leaves the meter alone until the pull is over and then reads it once. It also notices a healthstone used outside a fight right away, if WoW shows the cast. It can't see trades made by a second warlock.
+CookieLock learns from your own trades and from WoW's built-in damage meter, which has to be on. During a fight WoW hides which spells other players cast, so CookieLock leaves the meter alone until the pull is over and then reads it once. It can't see trades made by a second warlock.
 
 ## Trying it out
 
@@ -41,8 +41,7 @@ Trades work best with an addon that places the stone for you, such as Auto Healt
 
 - [ ] The windows, icons and settings page load and look right
 - [ ] Other raiders' cookies show up after a pull, inside a raid
-- [ ] Cookies eaten between pulls show up at once
-- [ ] What `/cookie status` says about other players' healthstone casts
+- [ ] Cookies eaten between pulls show up after the next pull
 - [ ] Uses and deaths still show up after you die early
 - [ ] Create stone makes a healthstone, and causes no blocked-action errors around fights
 - [ ] With no healthstone, one click on a name makes one and then opens the trade

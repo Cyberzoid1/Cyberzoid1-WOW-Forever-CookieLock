@@ -43,10 +43,9 @@ local function openIgnoredList()
     ns.Menu:Open(items)
 end
 
-function Page:Create()
-    local frame = CreateFrame("Frame")
-    self.frame = frame
-    local y = -12
+-- The controls are only made the first time you open the page.
+function Page:Build()
+    local frame, y = self.frame, -12
 
     local function label(text, font, x)
         local line = Style.Text(frame, font)
@@ -157,6 +156,16 @@ function Page:Create()
     stepper("scale", "Scale", 70, 130, 5, "%")
     checkbox("locked", "Lock position")
     self.height = -y
+    self:Refresh()
+end
+
+function Page:Create()
+    local frame = CreateFrame("Frame")
+    self.frame = frame
+    frame:Hide()
+    frame:SetScript("OnShow", function()
+        if not next(Page.controls) then Page:Build() end
+    end)
 
     -- WoW calls these from the settings window.
     frame.OnRefresh = function() Page:Refresh() end
@@ -166,7 +175,6 @@ function Page:Create()
         ns.ApplySettings()
         Page:Refresh()
     end
-    self:Refresh()
 
     self.category = Settings.RegisterCanvasLayoutCategory(frame, "CookieLock")
     Settings.RegisterAddOnCategory(self.category)

@@ -20,7 +20,7 @@ local METHODS = set([[
     SetNormalFontObject SetPoint SetScale SetScript SetShown SetSize SetTexCoord SetText SetTextColor
     SetTexture SetVertexColor SetWidth SetWordWrap Show StartMoving StopMovingOrSizing
     SetOwner AddLine AddMessage SetMotionScriptsWhileDisabled SetDisabledFontObject
-    SetFontObject GetStringWidth GetEffectiveScale IsMouseOver UnregisterEvent SetChecked
+    SetFontObject GetStringWidth GetEffectiveScale IsMouseOver UnregisterEvent UnregisterAllEvents SetChecked
 ]])
 
 local widget = {}
@@ -79,6 +79,7 @@ function behavior.GetStringWidth(self) return #(self.text or "") * 6 end
 function behavior.GetEffectiveScale() return 1 end
 function behavior.IsMouseOver(self) return self.mouseOver or false end
 function behavior.UnregisterEvent(self, event) self.events[event] = nil end
+function behavior.UnregisterAllEvents(self) self.events = {} end
 function behavior.IsShown(self) return self.shown end
 function behavior.IsVisible(self) return self.shown and (not self.parent or self.parent:IsVisible()) end
 function behavior.SetScript(self, name, run) self.scripts[name] = run end
@@ -215,9 +216,7 @@ function Fake.Start(T, raid, saved, meter)
         },
         Enum = {
             DamageMeterType = {HealingDone = 2, Deaths = 9},
-            SecrecyLevel = {NeverSecret = 0, AlwaysSecret = 1, ContextuallySecret = 2},
         },
-        C_Secrets = {GetSpellCastSecrecy = function() return world.secrecy or 2 end},
         GetCursorPosition = function() return 400, 300 end,
         CookieLockDB = saved,
     }
@@ -319,11 +318,6 @@ function Fake.Start(T, raid, saved, meter)
             world.run()
         end
     end
-    -- Someone uses a healthstone. In a fight the game hides what it was.
-    function world.eat(unit)
-        local hidden = world.lockdown and unit ~= "player"
-        world.fire("UNIT_SPELLCAST_SUCCEEDED", unit, HIDDEN, hidden and HIDDEN or 5555)
-    end
     function world.slash(text)
         env.SlashCmdList.COOKIELOCK(text)
         world.run()
@@ -332,6 +326,12 @@ function Fake.Start(T, raid, saved, meter)
         frame.scripts.OnClick(frame, button or "LeftButton")
         world.run()
     end
+    -- The settings window shows our page.
+    function world.openSettings()
+        ns.Settings.frame:Show()
+        ns.Settings.frame.scripts.OnShow(ns.Settings.frame)
+        ns.Settings.frame.OnRefresh()
+    end
     -- world.settings.scale(80) changes a setting.
     world.settings = setmetatable({}, {__index = function(_, key)
         return function(value)
@@ -339,7 +339,10 @@ function Fake.Start(T, raid, saved, meter)
             world.run()
         end
     end})
-    function world.showIgnored() world.click(ns.Settings.ignoredList) end
+    function world.showIgnored()
+        world.openSettings()
+        world.click(ns.Settings.ignoredList)
+    end
     -- What the open menu offers, by its text.
     function world.menu()
         assert(ns.Menu:IsOpen(), "no menu is open")

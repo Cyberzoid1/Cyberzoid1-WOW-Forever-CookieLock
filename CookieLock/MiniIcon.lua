@@ -59,8 +59,7 @@ function MiniIcon:Create()
     frame:Hide()
 end
 
-function MiniIcon:Refresh()
-    local summary = ns.Shown():Summary()
+function MiniIcon:Refresh(summary)
     Style.TintStone(self.stone, summary.color)
     local color = Style.colors[summary.color]
     self.frame:SetBackdropBorderColor(color[1], color[2], color[3], 1)

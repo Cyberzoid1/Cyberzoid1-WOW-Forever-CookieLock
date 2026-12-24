@@ -250,6 +250,7 @@ test("hidden names in a fight don't empty the window", function()
     local world = start()
     world.namesHidden = true
     world.fire("GROUP_ROSTER_UPDATE")
+    world.wait(1)
     equal(#world.ns.model.list, 5)
     world.namesHidden = false
     world.wait(2)
@@ -265,44 +266,6 @@ test("a cookie added to an old pull is picked up after the next one", function()
     world.pull(2, {})
     world.wait(5)
     equal(world.ns.model:Status("dps"), "needs")
-end)
-
-test("a cookie eaten out of combat shows at once", function()
-    local world = start()
-    press(world, "everyone")
-    world.eat("raid2")
-    equal(world.ns.model:Status("tank"), "needs")
-    equal(world.ns.MiniIcon.count.text, "1", "drawn right away")
-    world.fire("UNIT_SPELLCAST_SUCCEEDED", "raid3", Fake.HIDDEN, 1)
-    equal(world.ns.model:Status("heal"), "assumed", "some other spell")
-end)
-
-test("a hidden cast in a fight is left to the meter, and counted once", function()
-    local world = start()
-    press(world, "everyone")
-    world.enterCombat()
-    world.meter[1] = {uses = {tank = 900}, deaths = {}}
-    world.eat("raid2")
-    equal(world.ns.model:Status("tank"), "assumed")
-    world.eat("player")
-    world.meter[1].uses.me = 900
-    world.wait(20)
-    world.leaveCombat()
-    world.wait(5)
-    equal(world.ns.model:Status("tank"), "needs")
-    equal(world.ns.model:Report().used, 2, "the tank and you, once each")
-end)
-
-test("status says what the game lets addons see of casts", function()
-    local world = start()
-    world.slash("status")
-    local text = table.concat(world.printed, "\n")
-    equal(text:match("healthstone casts: ([%a ]+)"), "hidden in fights")
-    world.secrecy = 0
-    world.printed = {}
-    world.slash("status")
-    text = table.concat(world.printed, "\n")
-    equal(text:match("healthstone casts: ([%a ]+)"), "never hidden")
 end)
 
 test("the meter is left alone during a fight and read once after it", function()
@@ -400,6 +363,8 @@ end)
 
 test("the settings page changes and shows every kind of setting", function()
     local world = start()
+    equal(next(world.ns.Settings.controls), nil, "nothing is made before it's opened")
+    world.openSettings()
     local controls, options = world.ns.Settings.controls, world.ns.db.options
     equal(controls.tankColor.button.text, "Red")
     world.click(controls.tankColor.button)
@@ -505,6 +470,20 @@ test("a trade right after the pull isn't mixed up with it", function()
     equal(world.ns.model:Status("tank"), "has")
 end)
 
+test("pulling again before the last pull was read keeps the two apart", function()
+    local world = start()
+    press(world, "everyone")
+    world.pull(1, {tank = 1200})
+    world.now = world.now + 1
+    world.ns.model:PullEnded(world.now)
+    world.now = world.now + 1
+    world.ns.model:Trade("tank", {stones = 1, others = 0}, "completed", world.now, true)
+    world.now = world.now + 1
+    world.pull(2, {})
+    world.wait(5)
+    equal(world.ns.model:Status("tank"), "has")
+end)
+
 test("a reload keeps the statuses, the ignores and the pulls already read", function()
     local world = start()
     press(world, "everyone")
@@ -534,7 +513,57 @@ test("nothing shows outside a group", function()
     local world = start()
     world.inRaid = false
     world.fire("GROUP_ROSTER_UPDATE")
+    world.wait(1)
     equal(world.ns.MiniIcon.frame.shown, false)
+end)
+
+-- How often the mini icon is drawn while something happens.
+local function drawsDuring(world, happen)
+    local draws, refresh = 0, world.ns.MiniIcon.Refresh
+    world.ns.MiniIcon.Refresh = function(...)
+        draws = draws + 1
+        return refresh(...)
+    end
+    happen()
+    world.ns.MiniIcon.Refresh = refresh
+    return draws
+end
+
+test("everyday events and idle time redraw nothing", function()
+    local world = start()
+    press(world, "everyone")
+    world.wait(5)
+    equal(drawsDuring(world, function()
+        for _ = 1, 100 do
+            world.fire("UI_ERROR_MESSAGE", 1, "Not enough mana")
+            world.fire("BAG_UPDATE_DELAYED")
+            world.fire("ITEM_DATA_LOAD_RESULT", 99)
+            world.wait(1)
+        end
+    end), 0)
+    world.bags = 0
+    equal(drawsDuring(world, function() world.fire("BAG_UPDATE_DELAYED") end), 1, "your stone is gone")
+end)
+
+test("a burst of group changes is read once", function()
+    local world = start()
+    world.wait(5)
+    equal(drawsDuring(world, function()
+        for _ = 1, 20 do world.fire("GROUP_ROSTER_UPDATE") end
+        world.wait(3)
+    end), 1)
+end)
+
+test("on other classes it makes nothing and listens to nothing", function()
+    local others = raid()
+    others[1][4] = "MAGE"
+    local world = Fake.Start(T, others)
+    equal(#world.frames, 1, "the frame that waited for login")
+    equal(next(world.frames[1].events), nil)
+    equal(#world.tickers, 0)
+    equal(world.env.CookieLockDB, nil)
+    world.slash("test")
+    equal(world.printed[1]:match("only runs on a warlock") ~= nil, true)
 end)
 
 test("test mode never touches the real raid", function()

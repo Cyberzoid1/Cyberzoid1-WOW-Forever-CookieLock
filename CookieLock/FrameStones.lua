@@ -17,12 +17,19 @@ local function raiderOn(frame)
     return ns.Plain(UnitGUID(unit))
 end
 
+-- Every name Blizzard may give one of these frames.
+local FRAME_NAMES = {}
+for index = 1, 40 do FRAME_NAMES[#FRAME_NAMES + 1] = "CompactRaidFrame" .. index end
+for group = 1, 8 do
+    for index = 1, 5 do FRAME_NAMES[#FRAME_NAMES + 1] = "CompactRaidGroup" .. group .. "Member" .. index end
+end
+for index = 1, 5 do FRAME_NAMES[#FRAME_NAMES + 1] = "CompactPartyFrameMember" .. index end
+
 local function eachUnitFrame(visit)
-    for index = 1, 40 do visit(_G["CompactRaidFrame" .. index]) end
-    for group = 1, 8 do
-        for index = 1, 5 do visit(_G["CompactRaidGroup" .. group .. "Member" .. index]) end
+    for _, name in ipairs(FRAME_NAMES) do
+        local frame = _G[name]
+        if frame then visit(frame) end
     end
-    for index = 1, 5 do visit(_G["CompactPartyFrameMember" .. index]) end
     if PartyFrame and PartyFrame.PartyMemberFramePool then
         for frame in PartyFrame.PartyMemberFramePool:EnumerateActive() do visit(frame) end
     end
@@ -61,10 +68,10 @@ end
 
 function FrameStones:Refresh()
     local options, used = ns.db.options, 0
-    if options.stones and ns.visible then
+    if options.stones and ns.visible and ns.model:SomeoneNeedsOne() then
         local corner, fighting = options.stoneCorner, ns.Game:Fighting()
         eachUnitFrame(function(frame)
-            if not frame or ns.Plain(frame:IsVisible()) ~= true then return end
+            if ns.Plain(frame:IsVisible()) ~= true then return end
             local guid = raiderOn(frame)
             local member = guid and ns.model.roster[guid]
             if not member or ns.model:Status(guid) ~= "needs" then return end

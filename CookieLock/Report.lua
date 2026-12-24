@@ -61,7 +61,15 @@ function Report:Toggle()
     ns.Refresh()
 end
 
-function Report:Refresh()
+-- The window is only made the first time you open it.
+function Report:Refresh(show)
+    if not self.frame then
+        if not show then return end
+        self:Create()
+        ns.ApplySettings()
+    end
+    self.frame:SetShown(show)
+    if not show then return end
     local report = ns.Shown():Report()
     local y = -(HEADER + 2 + ROW)
     for index, data in ipairs(report.rows) do
