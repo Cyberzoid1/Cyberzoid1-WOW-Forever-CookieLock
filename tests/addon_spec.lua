@@ -357,8 +357,8 @@ test("the right-click menu corrects and ignores", function()
     world.showIgnored()
     world.click(world.menu()["Dunmore Vale"])
     equal(world.ns.model:Status("dps"), "needs")
-    world.showIgnored()
-    equal(world.menu().title, "Nobody is ignored")
+    equal(world.ns.Settings.ignoredList.text, "Nobody")
+    equal(world.ns.Settings.ignoredList.enabled, false)
 end)
 
 test("the settings page changes and shows every kind of setting", function()
@@ -366,12 +366,25 @@ test("the settings page changes and shows every kind of setting", function()
     equal(next(world.ns.Settings.controls), nil, "nothing is made before it's opened")
     world.openSettings()
     local controls, options = world.ns.Settings.controls, world.ns.db.options
-    equal(controls.tankColor.button.text, "Red")
-    world.click(controls.tankColor.button)
-    equal(world.menu().Red.item.checked, true)
-    world.click(world.menu().Yellow)
+    local function chosen(key)
+        for value, option in pairs(controls[key].options) do
+            if option.edge[1] == 1 then return value end
+        end
+    end
+    equal(chosen("tankColor"), "red")
+    world.click(controls.tankColor.options.yellow)
     equal(options.tankColor, "yellow")
-    equal(controls.tankColor.button.text, "Yellow")
+    equal(chosen("tankColor"), "yellow")
+
+    world.click(controls.colorBy.options.share)
+    world.click(controls.tankColor.options.green)
+    equal(options.tankColor, "yellow", "roles do nothing when coloring by share")
+    equal(controls.tankColor.row.alpha, 0.35)
+    world.click(controls.colorBy.options.role)
+    equal(controls.tankColor.row.alpha, 1)
+
+    world.click(controls.stones.button)
+    equal(controls.stoneSize.button.enabled, false, "no size without stones")
 
     world.click(controls.locked.button)
     equal(options.locked, true)

@@ -20,7 +20,7 @@ local METHODS = set([[
     SetNormalFontObject SetPoint SetScale SetScript SetShown SetSize SetTexCoord SetText SetTextColor
     SetTexture SetVertexColor SetWidth SetWordWrap Show StartMoving StopMovingOrSizing
     SetOwner AddLine AddMessage SetMotionScriptsWhileDisabled SetDisabledFontObject
-    SetFontObject GetStringWidth GetEffectiveScale IsMouseOver UnregisterEvent UnregisterAllEvents SetChecked
+    SetFontObject GetStringWidth GetEffectiveScale IsMouseOver UnregisterEvent UnregisterAllEvents SetChecked SetHitRectInsets
 ]])
 
 local widget = {}
@@ -205,6 +205,10 @@ function Fake.Start(T, raid, saved, meter)
         C_CVar = {GetCVarBool = function(name)
             assert(name == "damageMeterEnabled")
             return world.meterOn
+        end},
+        C_AddOns = {GetAddOnMetadata = function(name, field)
+            assert(name == "CookieLock" and field == "Version")
+            return "1.2.3"
         end},
         C_SpellBook = {IsSpellKnown = function(spellID) return world.spells[spellID] or false end},
         C_Item = {
