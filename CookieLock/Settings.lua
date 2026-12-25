@@ -7,7 +7,7 @@ local Style = ns.Style
 local Page = {controls = {}}
 ns.Settings = Page
 
-local LEFT, CONTROL, WIDTH, ROW, HEADING = 16, 270, 372, 26, 32
+local LEFT, CONTROL, WIDTH, ROW, HEADING = 16, 270, 372, 24, 30
 local LABEL, OPTION = "GameFontHighlightMedium", "GameFontHighlight"
 
 local COLORS = {{"red", "Red", "red"}, {"yellow", "Yellow", "yellow"}, {"green", "Stay green", "green"}}
@@ -133,7 +133,7 @@ function Page:Build()
     local function checkbox(key, name, tooltip)
         local row = newRow(name, tooltip)
         local control = CreateFrame("CheckButton", nil, row, "UICheckButtonTemplate")
-        control:SetSize(26, 26)
+        control:SetSize(24, 24)
         control:SetPoint("LEFT", CONTROL - 4, 0)
         -- Clicking the name works too.
         control:SetHitRectInsets(-(CONTROL - LEFT - 10), 0, 0, 0)
@@ -202,8 +202,12 @@ function Page:Build()
     }, nil, stonesOn)
     stepper("stoneSize", "Stone size", 10, 24, 1, " px", stonesOn)
 
-    heading("Ignored players")
-    choice("ignoredTrade", "If they take a cookie", {{"stop", "Stop ignoring"}, {"keep", "Keep ignoring"}})
+    heading("Trading")
+    checkbox("fillTrade", "Put the healthstone in for me",
+        "When a trade opens with someone who needs one, or might. You still press Trade.")
+    checkbox("groupOnly", "Only for my party or raid",
+        "Turn this off to hand cookies to anyone you trade with.")
+    choice("ignoredTrade", "If an ignored player takes one", {{"stop", "Stop ignoring"}, {"keep", "Keep ignoring"}})
     local ignored = newRow("Who is ignored")
     self.ignoredList = button(ignored, "", WIDTH / 2 - 3, CONTROL)
     self.ignoredList:SetScript("OnClick", openIgnoredList)

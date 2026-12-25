@@ -10,6 +10,7 @@ Warlock healthstone tracker that shows who needs a new one after each pull and o
 - Keeps a mini icon on screen that counts who needs one, colored by role: red for a tank or healer, yellow for damage. Click it to open or hide the window.
 - Marks anyone who needs one on Blizzard's raid and party frames.
 - Click a name to open a trade. If you have no healthstone, the same click makes one first.
+- Puts the healthstone in when a trade opens with someone who needs one, whoever started it. You always press Trade yourself.
 - Right-click a name to correct someone or ignore them.
 - Makes a healthstone for yourself with the **Create stone** button.
 - Keeps a cookie report for fun: who used theirs, and who died with one. It clears when you reload or log out.
@@ -35,7 +36,9 @@ In a real raid, press **Everyone has one** before the first pull.
 | `/cookie reset` | Puts the windows back where they started |
 | `/cookie status` | Shows what the game lets CookieLock see |
 
-Trades work best with an addon that places the stone for you, such as Auto Healthstone Trader. Without one, drag it in. You always press Trade yourself.
+A trade gets a stone when the other person is **Needs one** or **Not sure**. It stays empty if they are **Has one**, **Assumed** or ignored, if they aren't in your party or raid (there is a setting for that), or if you already put something in. A stone you take out stays out.
+
+Turn off other addons that place healthstones, so that two of them don't try at once.
 
 ## Still to check in the game
 
@@ -46,7 +49,8 @@ Trades work best with an addon that places the stone for you, such as Auto Healt
 - [ ] Create stone makes a healthstone, and causes no blocked-action errors around fights
 - [ ] With no healthstone, one click on a name makes one and then opens the trade
 - [ ] Clicking a name opens a trade without targeting them
-- [ ] Auto Healthstone Trader places the stone inside a raid
+- [ ] The stone goes in when you click a name, when you start the trade yourself, and when they start it
+- [ ] The stone goes in inside a raid, between pulls
 - [ ] Raiders have roles set
 - [ ] A second cookie is refused with "Your trade partner has too many of a unique item."
 

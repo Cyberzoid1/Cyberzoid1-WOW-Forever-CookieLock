@@ -17,6 +17,8 @@ Model.defaults = {
     tankColor = "red",          -- red, yellow, green
     healerColor = "red",
     damageColor = "yellow",
+    fillTrade = true,
+    groupOnly = true,
     ignoredTrade = "stop",      -- stop, keep
     readyCheck = "red",         -- off, red, yellow, anyone
     afterPull = "last",         -- last, window
@@ -163,6 +165,15 @@ function Model:SetIgnored(guid, ignore)
     else
         self.ignored[guid] = nil
     end
+end
+
+-- A trade with this player has opened. "give" puts a healthstone in, any other
+-- answer is why not, and nil leaves the trade alone without a word.
+function Model:TradeWith(guid)
+    if not self.options.fillTrade then return nil end
+    if not self.roster[guid] then return not self.options.groupOnly and "give" or nil end
+    local status = self:Status(guid)
+    return (status == "needs" or status == "unsure") and "give" or status
 end
 
 -- offer: how many healthstones and how many other items you put in.

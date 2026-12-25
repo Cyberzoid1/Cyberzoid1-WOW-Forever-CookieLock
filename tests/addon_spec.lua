@@ -329,6 +329,139 @@ test("a cancelled trade changes nothing", function()
     equal(world.ns.model:Status("tank"), "unsure")
 end)
 
+-- What CookieLock last wrote in the middle of your screen.
+local function watchHints(world)
+    local hints = {}
+    world.env.UIErrorsFrame.AddMessage = function(_, message) hints[#hints + 1] = message end
+    return hints
+end
+
+test("any trade with someone who needs one, or might, gets a stone", function()
+    local world = start()
+    world.ns.model:SetStatus("tank", "needs", world.now)
+    equal(world.openTrade("tank"), STONE, "needs one")
+    world.fire("TRADE_ACCEPT_UPDATE", 1, 1)
+    world.fire("UI_INFO_MESSAGE", 1, "Trade complete.")
+    world.closeTrade()
+    equal(world.ns.model:Status("tank"), "has")
+    equal(world.openTrade("heal"), STONE, "not sure")
+    equal(#world.trades, 0, "nobody clicked a name")
+end)
+
+test("has one, assumed and ignored get nothing", function()
+    local world = start()
+    local hints = watchHints(world)
+    press(world, "everyone")
+    equal(world.openTrade("tank"), nil, "assumed")
+    equal(hints[1], "Korva Stone should already have a healthstone.")
+    world.closeTrade()
+    world.ns.model:SetStatus("tank", "has", world.now)
+    equal(world.openTrade("tank"), nil, "has one")
+    equal(hints[2], "Korva Stone already has a healthstone.")
+    world.closeTrade()
+    world.ns.model:SetStatus("heal", "needs", world.now)
+    world.ns.model:SetIgnored("heal", true)
+    equal(world.openTrade("heal"), nil, "ignored")
+    equal(#hints, 2)
+    equal(world.cursor, nil)
+end)
+
+test("strangers get nothing unless you allow it, and it can be turned off", function()
+    local world = start()
+    equal(world.openTrade("stranger"), nil)
+    world.closeTrade()
+    world.settings.groupOnly(false)
+    equal(world.openTrade("stranger"), STONE)
+    world.closeTrade()
+    world.settings.fillTrade(false)
+    equal(world.openTrade("stranger"), nil)
+    world.closeTrade()
+    equal(world.openTrade("tank"), nil)
+end)
+
+test("a stone you take out stays out, and your own items are left alone", function()
+    local world = start()
+    world.openTrade("tank")
+    world.tradeSlots = {}
+    world.fire("TRADE_PLAYER_ITEM_CHANGED", 1)
+    world.fire("BAG_UPDATE_DELAYED")
+    equal(world.tradeSlots[1], nil)
+    equal(world.placed, 1)
+    world.closeTrade()
+
+    world.cursor = 777
+    equal(world.openTrade("tank"), nil, "you are holding something")
+    equal(world.cursor, 777)
+    world.cursor = nil
+    world.closeTrade()
+
+    world.tradeWith, world.tradeSlots = "tank", {777}
+    world.fire("TRADE_SHOW")
+    equal(world.tradeSlots[2], nil, "something is already in")
+    equal(world.placed, 1)
+end)
+
+test("with none left, one made while the trade is open goes in", function()
+    local world = start()
+    world.bags = 0
+    world.fire("BAG_UPDATE_DELAYED")
+    local hints = watchHints(world)
+    equal(world.openTrade("tank"), nil)
+    equal(hints[1], "You have no healthstone. Make one now and it goes in.")
+    world.bags = 1
+    world.fire("BAG_UPDATE_DELAYED")
+    equal(world.tradeSlots[1], STONE)
+    world.closeTrade()
+
+    world.bags = 0
+    world.fire("BAG_UPDATE_DELAYED")
+    world.openTrade("tank")
+    world.closeTrade()
+    world.bags = 1
+    world.fire("BAG_UPDATE_DELAYED")
+    equal(world.placed, 1, "not after the trade has closed")
+end)
+
+test("they open a trade while you are making their stone", function()
+    local world = start()
+    world.slash("")
+    world.bags = 0
+    world.fire("BAG_UPDATE_DELAYED")
+    world.clickName(rowFor(world, "tank"))
+    world.openTrade("tank")
+    world.bags = 1
+    world.fire("BAG_UPDATE_DELAYED")
+    equal(world.tradeSlots[1], STONE)
+    equal(#world.trades, 0, "no second trade")
+end)
+
+test("picks the best stone they are high enough to use", function()
+    local world = start()
+    local hints = watchHints(world)
+    world.bag = {5509, STONE}
+    equal(world.openTrade("tank"), STONE)
+    world.closeTrade()
+    world.levels.tank = 30
+    equal(world.openTrade("tank"), 5509)
+    world.closeTrade()
+    world.levels.tank = 10
+    equal(world.openTrade("tank"), nil)
+    equal(hints[1], "They are too low level for your healthstone.")
+end)
+
+test("a stone the game won't place is put back, and nothing happens in combat", function()
+    local world = start()
+    local hints = watchHints(world)
+    world.tradeStuck = true
+    equal(world.openTrade("tank"), nil)
+    equal(world.cursor, nil)
+    equal(hints[1], "Drag the healthstone into the trade.")
+    world.closeTrade()
+    world.tradeStuck = false
+    world.enterCombat()
+    equal(world.openTrade("tank"), nil)
+end)
+
 test("too far away, offline and in combat give a hint, not a trade", function()
     local world = start()
     world.slash("")

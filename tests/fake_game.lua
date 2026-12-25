@@ -135,7 +135,9 @@ function Fake.Start(T, raid, saved, meter)
         now = 1000, raid = raid, inRaid = true, combat = {}, lockdown = false, encounter = false,
         far = {}, offline = {}, bags = 1, meter = meter or {}, meterOn = true, meterHidden = false,
         frames = {}, timers = {}, tickers = {}, printed = {}, hints = {}, trades = {},
-        tradeSlots = {}, casts = {}, spells = {[5699] = true, [6202] = true, [6201] = true},
+        tradeSlots = {}, casts = {},
+        -- What is in the first bag, by slot. bags is still how many stones you have.
+        bag = {19012}, levels = {}, needs = {[19012] = 48, [5509] = 24}, spells = {[5699] = true, [6202] = true, [6201] = true},
     }
     function Fake.lockdown() return world.lockdown end
 
@@ -145,7 +147,7 @@ function Fake.Start(T, raid, saved, meter)
             for _, member in ipairs(raid) do
                 if member[1] == world.tradeWith then return member end
             end
-            return nil
+            return world.tradeWith and {world.tradeWith, "Stranger", "", "MAGE"} or nil
         end
         local index = tonumber(unit:match("^raid(%d+)$"))
         return world.inRaid and index and raid[index] or nil
@@ -200,6 +202,23 @@ function Fake.Start(T, raid, saved, meter)
             local itemID = world.tradeSlots[slot]
             if itemID then return "item", 1, 1, 1, nil, false, false, itemID end
         end,
+        UnitLevel = function(unit) return world.levels[field(1)(unit)] or 60 end,
+        NUM_BAG_SLOTS = 4,
+        C_Container = {
+            GetContainerNumSlots = function(bag) return bag == 0 and 16 or 0 end,
+            GetContainerItemID = function(_, slot) return world.bags > 0 and world.bag[slot] or nil end,
+            PickupContainerItem = function(_, slot)
+                assert(not world.lockdown, "blocked by the game in combat")
+                world.cursor = world.bag[slot]
+            end,
+        },
+        GetCursorInfo = function() if world.cursor then return "item", world.cursor end end,
+        ClearCursor = function() world.cursor = nil end,
+        ClickTradeButton = function(slot)
+            if world.tradeStuck then return end
+            world.tradeSlots[slot], world.cursor = world.cursor, nil
+            world.placed = (world.placed or 0) + 1
+        end,
         GetMicroIconForRole = function(role) return "role-" .. role end,
         C_InstanceEncounter = {IsEncounterInProgress = function() return world.encounter end},
         C_CVar = {GetCVarBool = function(name)
@@ -214,6 +233,9 @@ function Fake.Start(T, raid, saved, meter)
         C_Item = {
             GetItemSpell = function(itemID)
                 if itemID == 19012 then return "Healthstone", 5555 end
+            end,
+            GetItemInfo = function(itemID)
+                return "Healthstone", "link", 1, 1, world.needs[itemID]
             end,
             GetItemCount = function(itemID) return itemID == 19012 and world.bags or 0 end,
             RequestLoadItemDataByID = function() end,
@@ -391,6 +413,19 @@ function Fake.Start(T, raid, saved, meter)
         world.meter[id] = {uses = uses or {}, deaths = deaths or {}}
         world.wait(30)
         world.leaveCombat()
+    end
+    -- A trade window opens, whoever started it.
+    function world.openTrade(guid)
+        world.tradeWith, world.tradeSlots = guid, {}
+        world.fire("TRADE_SHOW")
+        if world.tradeSlots[1] then world.fire("TRADE_PLAYER_ITEM_CHANGED", 1) end
+        return world.tradeSlots[1]
+    end
+    function world.closeTrade()
+        world.tradeSlots = {}
+        world.fire("TRADE_CLOSED")
+        world.tradeWith = nil
+        world.wait(5)
     end
     -- Opens a trade, puts items in, and ends it with the given message.
     function world.trade(guid, items, event, message)

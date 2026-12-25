@@ -14,6 +14,12 @@ local STONES = {
     [19009] = false, [19010] = false, [19011] = false, [19012] = false, [19013] = false,
 }
 
+-- Weakest to strongest, for picking the best one to hand out.
+local STRENGTH = {}
+for index, itemID in ipairs({
+    5512, 19004, 19005, 5511, 19006, 19007, 5509, 19008, 19009, 5510, 19010, 19011, 9421, 19012, 19013,
+}) do STRENGTH[itemID] = index end
+
 -- Create Healthstone, best rank first.
 local CREATE_SPELLS = {11730, 11729, 5699, 6202, 6201}
 
@@ -172,7 +178,10 @@ function Game:ReadBags()
     ns.model:SetOwnCount(total, time())
     if total ~= self.ownStones then ns.Refresh() end
     self.ownStones = total
-    if total > 0 then self:TradePlanned() end
+    if total > 0 then
+        self:TradePlanned()
+        self:FillTrade()
+    end
 end
 
 ----------------------------------------------------------------
@@ -299,7 +308,7 @@ end
 -- Trades
 ----------------------------------------------------------------
 
--- Click a name: opens the trade window. You put the stone in and press Trade.
+-- Click a name: opens the trade window. You press Trade.
 function Game:StartTrade(guid)
     local member = ns.model.roster[guid]
     if not member or member.isSelf then return end
@@ -330,7 +339,8 @@ function Game:TradePlanned()
     self.planned = nil
     if not planned or GetTime() - planned.at > MAKE_SECONDS or self:Fighting() then return end
     local member = ns.model.roster[planned.guid]
-    if not member then return end
+    -- Someone else may have opened a trade with you in the meantime.
+    if not member or self.trade and not self.trade.closed then return end
     if ns.db.clickTwice then
         return ns.Hint("Stone ready. Click " .. member.name .. " again to trade.")
     end
@@ -367,8 +377,60 @@ local function readOffer()
     return offer
 end
 
+-- The best healthstone in your bags that a player of this level can use.
+local function findStone(level)
+    local best, bestBag, bestSlot = 0, nil, nil
+    for bag = 0, NUM_BAG_SLOTS do
+        for slot = 1, plain(C_Container.GetContainerNumSlots(bag)) or 0 do
+            local itemID = plain(C_Container.GetContainerItemID(bag, slot))
+            local strength = itemID and STRENGTH[itemID]
+            if strength and strength > best then
+                local _, _, _, _, needed = C_Item.GetItemInfo(itemID)
+                needed = plain(needed)
+                if not needed or not level or needed <= level then
+                    best, bestBag, bestSlot = strength, bag, slot
+                end
+            end
+        end
+    end
+    return bestBag, bestSlot
+end
+
+-- Every trade comes through here: a name you clicked, one you started
+-- yourself, or one they started.
 function Game:TradeOpened()
-    self.trade = {guid = plain(UnitGUID("NPC")), offer = readOffer()}
+    local trade = {guid = plain(UnitGUID("NPC")), offer = readOffer()}
+    self.trade = trade
+    if not trade.guid or self:Fighting() then return end
+    local answer, name = ns.model:TradeWith(trade.guid), readName("NPC") or "This player"
+    if answer == "has" then return ns.Hint(name .. " already has a healthstone.") end
+    if answer == "assumed" then return ns.Hint(name .. " should already have a healthstone.") end
+    if answer ~= "give" or trade.offer.stones + trade.offer.others > 0 then return end
+    trade.wantsStone = true
+    if self.ownStones == 0 then
+        return ns.Hint("You have no healthstone. Make one now and it goes in.")
+    end
+    self:FillTrade()
+end
+
+-- Puts one healthstone in, once per trade. Also runs when a new stone lands in
+-- your bags while the trade is open.
+function Game:FillTrade()
+    local trade = self.trade
+    if not trade or not trade.wantsStone or trade.closed or self:Fighting() then return end
+    trade.wantsStone = false
+    -- You are already holding something, perhaps to put it in yourself.
+    if GetCursorInfo() then return end
+    local bag, slot = findStone(plain(UnitLevel("NPC")))
+    if not bag then return ns.Hint("They are too low level for your healthstone.") end
+    C_Container.PickupContainerItem(bag, slot)
+    local held = GetCursorInfo() ~= nil
+    if held then ClickTradeButton(1) end
+    -- Still in your hand, or never picked up: the game said no.
+    if not held or GetCursorInfo() then
+        ClearCursor()
+        ns.Hint("Drag the healthstone into the trade.")
+    end
 end
 
 -- The slots can empty just before the game says the trade went through, so an
@@ -382,6 +444,8 @@ function Game:TradeChanged()
         trade.lastOffer, trade.lastOfferAt = trade.offer, GetTime()
     end
     trade.offer = offer
+    -- You put something in yourself, so leave the rest to you.
+    if offer.stones + offer.others > 0 then trade.wantsStone = false end
 end
 
 function Game:TradeAccepted(mine)
@@ -393,6 +457,7 @@ end
 function Game:TradeClosed()
     local trade = self.trade
     if trade then
+        trade.closed = true
         C_Timer.After(3, function()
             if self.trade == trade then self.trade = nil end
         end)
