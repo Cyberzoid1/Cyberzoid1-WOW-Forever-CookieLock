@@ -12,8 +12,8 @@ local MIN_COLUMNS = 2
 local EVERYONE_WIDTH, CLEAR_WIDTH, CREATE_WIDTH = 96, 38, 82
 
 local ROW_LOOKS = {
-    has = {0.16, 0.55, 0.20, 0.45},
-    assumed = {0.16, 0.55, 0.20, 0.15},
+    has = {0.18, 0.62, 0.22, 0.60},
+    assumed = {0.16, 0.55, 0.20, 0.14},
     needs = {0.75, 0.16, 0.13, 0.50},
     unsure = {1, 1, 1, 0.10},
     ignored = {0.4, 0.4, 0.42, 0.18},
