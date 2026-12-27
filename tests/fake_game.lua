@@ -180,7 +180,7 @@ function Fake.Start(T, raid, saved, meter)
             return raid[index][2], 0, raid[index][6], 60, "", "", "", true, false, nil
         end,
         UnitGUID = function(unit)
-            if world.namesHidden then return HIDDEN end
+            if world.namesHidden or world.partnerHidden and unit == "NPC" then return HIDDEN end
             local member = raider(unit)
             return member and member[1]
         end,

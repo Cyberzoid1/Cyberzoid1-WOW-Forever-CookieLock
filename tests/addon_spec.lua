@@ -379,6 +379,31 @@ test("strangers get nothing unless you allow it, and it can be turned off", func
     equal(world.openTrade("tank"), nil)
 end)
 
+test("someone who has only just joined gets a stone", function()
+    local world = start()
+    table.insert(world.raid, {"new", "Fern", "Hollow", "MAGE", "DAMAGER", 1})
+    world.fire("GROUP_ROSTER_UPDATE")
+    equal(world.openTrade("new"), STONE, "before the list is read again")
+end)
+
+test("waits a moment when the game doesn't say who the trade is with", function()
+    local world = start()
+    local hints = watchHints(world)
+    world.partnerHidden = true
+    equal(world.openTrade("tank"), nil)
+    world.partnerHidden = false
+    world.wait(1)
+    equal(world.tradeSlots[1], STONE)
+    equal(#hints, 0)
+    world.closeTrade()
+
+    world.partnerHidden = true
+    world.openTrade("tank")
+    world.wait(1)
+    equal(world.tradeSlots[1], nil)
+    equal(hints[1], "WoW isn't saying who this trade is with. Drag the healthstone in.")
+end)
+
 test("a stone you take out stays out, and your own items are left alone", function()
     local world = start()
     world.openTrade("tank")

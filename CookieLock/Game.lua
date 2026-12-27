@@ -399,9 +399,27 @@ end
 -- Every trade comes through here: a name you clicked, one you started
 -- yourself, or one they started.
 function Game:TradeOpened()
-    local trade = {guid = plain(UnitGUID("NPC")), offer = readOffer()}
+    local trade = {offer = readOffer()}
     self.trade = trade
+    self:AnswerTrade()
+    if trade.answered or self:Fighting() or not ns.db.options.fillTrade then return end
+    C_Timer.After(0.5, function()
+        if self.trade ~= trade or trade.closed then return end
+        self:AnswerTrade()
+        if not trade.guid then
+            ns.Hint("WoW isn't saying who this trade is with. Drag the healthstone in.")
+        end
+    end)
+end
+
+-- Decides once per trade, as soon as the game says who it is with.
+function Game:AnswerTrade()
+    local trade = self.trade
+    trade.guid = trade.guid or plain(UnitGUID("NPC"))
     if not trade.guid or self:Fighting() then return end
+    trade.answered = true
+    -- They may have only just joined.
+    if self.rosterPending then self:ReadRoster() end
     local answer, name = ns.model:TradeWith(trade.guid), readName("NPC") or "This player"
     if answer == "has" then return ns.Hint(name .. " already has a healthstone.") end
     if answer == "assumed" then return ns.Hint(name .. " should already have a healthstone.") end
