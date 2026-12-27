@@ -162,12 +162,29 @@ test("a cast that never finished doesn't open a trade later", function()
     equal(#world.trades, 0)
 end)
 
-test("no stone is made for someone out of reach, or for yourself", function()
+test("no stone is made for someone out of reach", function()
     local world = outOfStones()
     world.far.tank = true
     world.clickName(rowFor(world, "tank"))
-    world.clickName(rowFor(world, "me"))
     equal(#world.casts, 0)
+end)
+
+test("clicking your own name makes you a stone, and nothing more", function()
+    local world = outOfStones()
+    local hints = {}
+    world.env.UIErrorsFrame.AddMessage = function(_, message) hints[#hints + 1] = message end
+    world.far.me = true
+    world.clickName(rowFor(world, "me"))
+    equal(world.casts[1], 5699)
+    world.wait(3)
+    world.bags = 1
+    world.fire("BAG_UPDATE_DELAYED")
+    world.wait(3)
+    equal(world.ns.model:Status("me"), "has")
+    equal(#world.trades, 0)
+    equal(#hints, 0)
+    world.clickName(rowFor(world, "me"))
+    equal(#world.casts, 1, "you already have one")
 end)
 
 test("right-click still opens the menu when you have no stone", function()

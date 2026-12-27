@@ -60,7 +60,9 @@ end
 
 local function rowTooltip(owner, row)
     local lines = {STATUS_TEXT[row.status]}
-    if owner ~= row then
+    if owner ~= row and row.isSelf then
+        lines[2] = "Click to make a stone"
+    elseif owner ~= row then
         lines[2] = ns.db.clickTwice and "Click to make a stone, then click again to trade"
             or "Click to make a stone and trade it"
     elseif not row.isSelf then

@@ -12,7 +12,7 @@ Warlock healthstone tracker that shows who needs a new one after each pull and o
 - Click a name to open a trade. If you have no healthstone, the same click makes one first.
 - Puts the healthstone in when a trade opens with someone who needs one, whoever started it. You always press Trade yourself.
 - Right-click a name to correct someone or ignore them.
-- Makes a healthstone for yourself with the **Create stone** button.
+- Makes a healthstone for yourself when you click your own name without one, or with the **Create stone** button.
 - Keeps a cookie report for fun: who used theirs, and who died with one. It clears when you reload or log out.
 - Hides in combat, and only opens again after a pull if someone needs one.
 - Never sends chat messages.

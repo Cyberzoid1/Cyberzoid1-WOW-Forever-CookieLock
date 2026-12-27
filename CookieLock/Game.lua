@@ -321,16 +321,20 @@ function Game:StartTrade(guid)
 end
 
 -- With no stone left, clicking a name makes one first. True when that is what
--- a click on this raider should do.
+-- a click on this raider should do. On your own name it only makes the stone.
 function Game:MustMakeFirst(guid)
     local member = ns.model.roster[guid]
-    return member ~= nil and not member.isSelf and self.ownStones == 0 and not self:Fighting()
-        and self:CreateSpell() ~= nil and plain(UnitIsConnected(member.unit)) ~= false
-        and self:InTradeRange(member.unit)
+    if not member or self.ownStones ~= 0 or self:Fighting() or not self:CreateSpell() then
+        return false
+    end
+    return member.isSelf
+        or plain(UnitIsConnected(member.unit)) ~= false and self:InTradeRange(member.unit)
 end
 
 -- That click has cast the spell. The trade follows when the stone arrives.
 function Game:PlanTrade(guid)
+    local member = ns.model.roster[guid]
+    if member and member.isSelf then return end
     self.planned = {guid = guid, at = GetTime()}
 end
 
