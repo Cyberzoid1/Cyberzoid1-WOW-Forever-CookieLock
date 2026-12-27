@@ -43,7 +43,7 @@ local function openMenu(row)
         end
         items[#items + 1] = {divider = true}
     end
-    local ignored = model.ignored[guid] ~= nil
+    local ignored = model:IsIgnored(guid)
     items[#items + 1] = {
         text = "Ignore", checked = ignored,
         click = function()

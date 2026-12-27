@@ -305,6 +305,36 @@ test("a refused stone doesn't end it", function()
     equal(model:Status("tank"), "ignored")
 end)
 
+test("other warlocks start out ignored, until you say otherwise", function()
+    local model = newModel()
+    local list = members()
+    list[1].class, list[4].class = "WARLOCK", "WARLOCK"
+    model:SetRoster(list, 1)
+    equal(model:Status("me"), "has", "not you")
+    equal(model:Status("dps1"), "ignored")
+    equal(model:TradeWith("dps1"), "ignored")
+    equal(next(model.ignored), nil, "nothing to save")
+
+    model:SetIgnored("dps1", false)
+    equal(model:Status("dps1"), "unsure")
+    local later = Model.New(model.options, model.ignored)
+    later:SetRoster(list, 1)
+    equal(later:Status("dps1"), "unsure", "it sticks")
+
+    later:SetIgnored("dps1", true)
+    equal(later:Status("dps1"), "ignored")
+    equal(next(later.ignored), nil, "back to how they start out")
+end)
+
+test("handing a warlock a cookie yourself ends it too", function()
+    local model = newModel()
+    local list = members()
+    list[4].class = "WARLOCK"
+    model:SetRoster(list, 1)
+    model:Trade("dps1", STONE, "completed", 20)
+    equal(model:Status("dps1"), "has")
+end)
+
 ----------------------------------------------------------------
 T.area = "Mini icon"
 

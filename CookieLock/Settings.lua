@@ -31,14 +31,16 @@ end
 local function openIgnoredList()
     local items = {}
     for guid, name in pairs(ns.db.ignored) do
-        items[#items + 1] = {
-            text = type(name) == "string" and name or "Unknown",
-            click = function()
-                ns.model:SetIgnored(guid, false)
-                ns.Refresh()
-                Page:Refresh()
-            end,
-        }
+        if name then
+            items[#items + 1] = {
+                text = type(name) == "string" and name or "Unknown",
+                click = function()
+                    ns.model:SetIgnored(guid, false)
+                    ns.Refresh()
+                    Page:Refresh()
+                end,
+            }
+        end
     end
     table.sort(items, function(a, b) return a.text < b.text end)
     table.insert(items, 1, {title = "Click a name to stop ignoring them"})
@@ -213,7 +215,9 @@ function Page:Build()
     self.ignoredList:SetScript("OnClick", openIgnoredList)
     self.controls.ignoredList = {row = ignored, show = function()
         local count = 0
-        for _ in pairs(ns.db.ignored) do count = count + 1 end
+        for _, name in pairs(ns.db.ignored) do
+            if name then count = count + 1 end
+        end
         self.ignoredList:SetText(count == 0 and "Nobody" or "Show list (" .. count .. ")")
         self.ignoredList:SetEnabled(count > 0)
     end}

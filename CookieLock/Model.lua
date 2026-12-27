@@ -158,13 +158,25 @@ function Model:Clear(now)
     end
 end
 
+-- Other warlocks make their own, so they start out ignored.
+local function otherWarlock(member)
+    return member ~= nil and member.class == "WARLOCK" and not member.isSelf
+end
+
+-- ignored holds only your own choices: a name when you ignored someone, and
+-- false for a warlock you stopped ignoring.
+function Model:IsIgnored(guid)
+    local choice = self.ignored[guid]
+    if choice == nil then return otherWarlock(self.roster[guid]) end
+    return choice ~= false
+end
+
 function Model:SetIgnored(guid, ignore)
-    if ignore then
-        local member = self.roster[guid]
-        self.ignored[guid] = member and member.name or true
-    else
-        self.ignored[guid] = nil
-    end
+    if self:IsIgnored(guid) == ignore then return end
+    local member = self.roster[guid]
+    self.ignored[guid] = nil
+    if self:IsIgnored(guid) == ignore then return end
+    self.ignored[guid] = ignore and (member and member.name or true)
 end
 
 -- A trade with this player has opened. "give" puts a healthstone in, any other
@@ -302,7 +314,7 @@ end
 ----------------------------------------------------------------
 
 function Model:Status(guid)
-    if self.ignored[guid] then return "ignored" end
+    if self:IsIgnored(guid) then return "ignored" end
     return self.players[guid].status
 end
 
@@ -380,7 +392,7 @@ end
 function Model:Report()
     local rows, used, died = {}, 0, 0
     for guid, tally in pairs(self.report) do
-        if not self.ignored[guid] then
+        if not self:IsIgnored(guid) then
             rows[#rows + 1] = {name = self.names[guid] or "Unknown", used = tally.used, died = tally.died}
             used, died = used + tally.used, died + tally.died
         end
