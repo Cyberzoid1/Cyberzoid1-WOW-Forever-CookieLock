@@ -13,13 +13,14 @@ end
 
 -- Only what exists in the WoW Forever client. Anything else is an error.
 local METHODS = set([[
-    ClearAllPoints CreateFontString CreateTexture EnableMouse GetFrameLevel GetFrameStrata GetPoint
+    ClearAllPoints CreateFontString CreateLine CreateTexture EnableMouse GetFrameLevel GetFrameStrata GetPoint
     Hide IsShown IsVisible RegisterEvent RegisterForClicks RegisterForDrag SetAllPoints SetAlpha
     SetAtlas SetBackdrop SetBackdropBorderColor SetBackdropColor SetClampedToScreen SetColorTexture
     SetDesaturated SetFrameLevel SetFrameStrata SetHighlightFontObject SetJustifyH SetMovable
     SetNormalFontObject SetPoint SetScale SetScript SetShown SetSize SetTexCoord SetText SetTextColor
     SetTexture SetVertexColor SetWidth SetWordWrap Show StartMoving StopMovingOrSizing
     SetOwner AddLine AddMessage SetMotionScriptsWhileDisabled SetDisabledFontObject
+    SetStartPoint SetEndPoint SetThickness
     SetFontObject GetStringWidth GetEffectiveScale IsMouseOver UnregisterEvent UnregisterAllEvents SetChecked SetHitRectInsets
 ]])
 
@@ -35,6 +36,12 @@ end
 local behavior = {}
 function behavior.CreateTexture(self, _, layer)
     local region = newWidget("Texture", self)
+    region.layer = layer
+    self.children[#self.children + 1] = region
+    return region
+end
+function behavior.CreateLine(self, _, layer)
+    local region = newWidget("Line", self)
     region.layer = layer
     self.children[#self.children + 1] = region
     return region

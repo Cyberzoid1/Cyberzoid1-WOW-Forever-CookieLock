@@ -7,6 +7,7 @@ ns.Window = Window
 
 local PAD, HEADER, ROW, GAP, FOOTER = 6, 22, 18, 2, 22
 local COLUMN = 109
+local HATCH = 7             -- between the lines of an ignored row
 local MIN_COLUMNS = 2
 local EVERYONE_WIDTH, CLEAR_WIDTH, CREATE_WIDTH = 96, 38, 82
 
@@ -14,7 +15,7 @@ local ROW_LOOKS = {
     has = {0.16, 0.55, 0.20, 0.45},
     assumed = {0.16, 0.55, 0.20, 0.15},
     needs = {0.75, 0.16, 0.13, 0.50},
-    unsure = {1, 1, 1, 0.06},
+    unsure = {1, 1, 1, 0.10},
     ignored = {0.4, 0.4, 0.42, 0.18},
 }
 
@@ -72,6 +73,24 @@ local function rowTooltip(owner, row)
     Style.Tooltip(owner, row.fullName, lines)
 end
 
+-- Thin diagonal lines across an ignored row. Made the first time a row needs
+-- them.
+local function hatch(row, shown)
+    if not row.hatch then
+        if not shown then return end
+        row.hatch = {}
+        for x = HATCH - ROW, COLUMN - 1, HATCH do
+            local line = row:CreateLine(nil, "BORDER")
+            line:SetThickness(1)
+            line:SetColorTexture(1, 1, 1, 0.13)
+            line:SetStartPoint("BOTTOMLEFT", row, math.max(x, 0), math.max(-x, 0))
+            line:SetEndPoint("BOTTOMLEFT", row, math.min(x + ROW, COLUMN), math.min(COLUMN - x, ROW))
+            row.hatch[#row.hatch + 1] = line
+        end
+    end
+    for _, line in ipairs(row.hatch) do line:SetShown(shown) end
+end
+
 local function createRow(parent)
     local row = CreateFrame("Button", nil, parent)
     row:SetSize(COLUMN, ROW)
@@ -116,6 +135,7 @@ local function drawRow(row, data)
     row.online = data.online
     local status = data.status
     row.fill:SetColorTexture(unpack(ROW_LOOKS[status]))
+    hatch(row, status == "ignored")
     Style.RoleIcon(row.role, data.role, data.class)
     row.name:SetText(data.label)
 
