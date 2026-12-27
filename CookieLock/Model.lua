@@ -19,6 +19,7 @@ Model.defaults = {
     damageColor = "yellow",
     fillTrade = true,
     groupOnly = true,
+    ignoreWarlocks = true,
     ignoredTrade = "stop",      -- stop, keep
     readyCheck = "red",         -- off, red, yellow, anyone
     afterPull = "last",         -- last, window
@@ -158,7 +159,8 @@ function Model:Clear(now)
     end
 end
 
--- Other warlocks make their own, so they start out ignored.
+-- Other warlocks make their own, so they start out ignored. There is a setting
+-- for that.
 local function otherWarlock(member)
     return member ~= nil and member.class == "WARLOCK" and not member.isSelf
 end
@@ -167,7 +169,7 @@ end
 -- false for a warlock you stopped ignoring.
 function Model:IsIgnored(guid)
     local choice = self.ignored[guid]
-    if choice == nil then return otherWarlock(self.roster[guid]) end
+    if choice == nil then return self.options.ignoreWarlocks and otherWarlock(self.roster[guid]) end
     return choice ~= false
 end
 

@@ -7,7 +7,7 @@ local Style = ns.Style
 local Page = {controls = {}}
 ns.Settings = Page
 
-local LEFT, CONTROL, WIDTH, ROW, HEADING = 16, 270, 372, 24, 30
+local LEFT, CONTROL, WIDTH, ROW, HEADING = 16, 270, 372, 24, 26
 local LABEL, OPTION = "GameFontHighlightMedium", "GameFontHighlight"
 
 local COLORS = {{"red", "Red", "red"}, {"yellow", "Yellow", "yellow"}, {"green", "Stay green", "green"}}
@@ -94,7 +94,7 @@ function Page:Build()
 
     local function heading(text)
         local line = Style.Text(frame, "GameFontNormalMed3")
-        line:SetPoint("TOPLEFT", LEFT, y - 12)
+        line:SetPoint("TOPLEFT", LEFT, y - 9)
         line:SetText(text)
         y = y - HEADING
     end
@@ -209,6 +209,8 @@ function Page:Build()
         "When a trade opens with someone who needs one, or might. You still press Trade.")
     checkbox("groupOnly", "Only for my party or raid",
         "Turn this off to hand cookies to anyone you trade with.")
+    checkbox("ignoreWarlocks", "Ignore other warlocks",
+        "They make their own. Right-click one to stop ignoring just them.")
     choice("ignoredTrade", "If an ignored player takes one", {{"stop", "Stop ignoring"}, {"keep", "Keep ignoring"}})
     local ignored = newRow("Who is ignored")
     self.ignoredList = button(ignored, "", WIDTH / 2 - 3, CONTROL)

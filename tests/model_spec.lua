@@ -326,6 +326,18 @@ test("other warlocks start out ignored, until you say otherwise", function()
     equal(next(later.ignored), nil, "back to how they start out")
 end)
 
+test("unless the setting for warlocks is off", function()
+    local model = newModel({ignoreWarlocks = false})
+    local list = members()
+    list[4].class = "WARLOCK"
+    model:SetRoster(list, 1)
+    equal(model:Status("dps1"), "unsure")
+    model:SetIgnored("dps1", true)
+    equal(model:Status("dps1"), "ignored", "one you ignored yourself")
+    model:SetIgnored("dps1", false)
+    equal(model:Status("dps1"), "unsure")
+end)
+
 test("handing a warlock a cookie yourself ends it too", function()
     local model = newModel()
     local list = members()
