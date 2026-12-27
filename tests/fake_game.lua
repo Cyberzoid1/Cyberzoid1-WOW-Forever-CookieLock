@@ -201,6 +201,8 @@ function Fake.Start(T, raid, saved, meter)
         GetTradePlayerItemInfo = function(slot)
             local itemID = world.tradeSlots[slot]
             if itemID then return "item", 1, 1, 1, nil, false, false, itemID end
+            -- The game gives an empty slot item number 0, not nil.
+            return nil, nil, 0, nil, nil, false, false, 0
         end,
         UnitLevel = function(unit) return world.levels[field(1)(unit)] or 60 end,
         NUM_BAG_SLOTS = 4,

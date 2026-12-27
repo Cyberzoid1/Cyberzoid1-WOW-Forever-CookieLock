@@ -367,10 +367,11 @@ local function readOffer()
     local offer = {stones = 0, others = 0}
     for slot = 1, TRADE_SLOTS do
         local name, _, _, _, _, _, _, itemID = GetTradePlayerItemInfo(slot)
-        itemID = plain(itemID)
-        if itemID and Game:IsStone(itemID) then
+        -- An empty slot has item number 0.
+        itemID, name = plain(itemID) or 0, plain(name) or ""
+        if Game:IsStone(itemID) then
             offer.stones = offer.stones + 1
-        elseif itemID or plain(name) then
+        elseif itemID ~= 0 or name ~= "" then
             offer.others = offer.others + 1
         end
     end
