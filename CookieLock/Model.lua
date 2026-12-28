@@ -208,9 +208,14 @@ end
 -- What the damage meter says
 ----------------------------------------------------------------
 
+-- again: when you last went into combat. True when the pull was still going,
+-- because someone else had not left combat yet.
 function Model:PullStarted(now)
-    if self.pull and not self.pull.stop then return end
-    self.pull = {start = now}
+    if self.pull and not self.pull.stop then
+        self.pull.again = now
+        return true
+    end
+    self.pull = {start = now, again = now}
 end
 
 function Model:PullEnded(now)
@@ -225,9 +230,10 @@ function Model:SessionSeen(id, now)
     local pull, start = self.pull, now
     if pull then
         start = pull.start
-        if not pull.stop then
+        local again = not pull.stop and pull.again
+        if again and again > start then
             for _, other in pairs(self.sessions) do
-                if not other.stop then other.stop, start = now, now end
+                if not other.stop then other.stop, start = again, again end
             end
         end
     end
@@ -261,8 +267,10 @@ end
 -- Safe to call again with the same session: only what is new counts.
 function Model:ReadSession(id, uses, deaths, now)
     local session = self:SessionSeen(id, now)
+    local pull = self.pull or {start = 0}
+    local again = pull.again or pull.start
     -- Anything new happened between these two moments.
-    local from = session.read or session.start
+    local from = session.read and math.max(session.read, pull.start) or session.start
     local to = session.read and now or session.stop or now
 
     local used = {}
@@ -295,7 +303,8 @@ function Model:ReadSession(id, uses, deaths, now)
                 if not (member and member.isSelf) then
                     if record.since <= from then
                         record.status = "needs"
-                    elseif record.since <= to and not record.settled then
+                    elseif record.since <= to
+                        and (not record.settled or record.since < again and again < to) then
                         record.status = "unsure"
                     end
                 end

@@ -248,6 +248,35 @@ test("logging in during a fight is fine", function()
     equal(world.ns.MiniIcon.frame.shown, true)
 end)
 
+test("a cookie you gave between pulls and they used in the next", function()
+    local world = start()
+    press(world, "everyone")
+    world.pull(1, {tank = 1200})
+    world.wait(5)
+    equal(world.ns.model:Status("tank"), "needs")
+    world.trade("tank", {STONE}, "UI_INFO_MESSAGE", "Trade complete.")
+    equal(world.ns.model:Status("tank"), "has")
+    world.wait(20)
+    world.pull(2, {tank = 1200})
+    world.wait(5)
+    equal(world.ns.model:Status("tank"), "needs")
+end)
+
+test("the same when the healer never leaves combat in between", function()
+    local world = start()
+    press(world, "everyone")
+    world.combat.heal = true
+    world.pull(1, {tank = 1200})
+    world.wait(5)
+    world.ns.model:SetStatus("tank", "needs", world.now)
+    world.trade("tank", {STONE}, "UI_INFO_MESSAGE", "Trade complete.")
+    world.wait(10)
+    world.pull(2, {tank = 1200})
+    world.combat.heal = nil
+    world.wait(5)
+    equal(world.ns.model:Status("tank"), "needs")
+end)
+
 test("waits while others fight, and while healing is hidden", function()
     local world = start()
     press(world, "everyone")
@@ -288,19 +317,21 @@ end)
 test("the meter is left alone during a fight and read once after it", function()
     local world = start()
     press(world, "everyone")
-    local api, reads = world.env.C_DamageMeter, 0
+    local api, lists, reads = world.env.C_DamageMeter, 0, 0
     for name, call in pairs(api) do
         api[name] = function(...)
             assert(not world.lockdown, "the meter was read during a fight")
-            if name == "GetAvailableCombatSessions" then reads = reads + 1 end
+            if name == "GetAvailableCombatSessions" then lists = lists + 1 end
+            if name == "GetCombatSessionSourceFromID" then reads = reads + 1 end
             return call(...)
         end
     end
     world.pull(1, {tank = 900})
-    reads = 0
+    lists, reads = 0, 0
     world.wait(30)
     equal(world.ns.model:Status("tank"), "needs")
-    equal(reads, 1)
+    equal(reads, 1, "the healing of the one healer")
+    equal(lists, 2, "the list of pulls, as it ends and before reading")
 end)
 
 test("a refused stone counts, and other items make it unclear", function()
@@ -704,9 +735,8 @@ test("pulling again before the last pull was read keeps the two apart", function
     local world = start()
     press(world, "everyone")
     world.pull(1, {tank = 1200})
-    world.now = world.now + 1
-    world.ns.model:PullEnded(world.now)
-    world.now = world.now + 1
+    world.wait(1)
+    equal(world.ns.model.pull.stop, world.now)
     world.ns.model:Trade("tank", {stones = 1, others = 0}, "completed", world.now, true)
     world.now = world.now + 1
     world.pull(2, {})

@@ -168,9 +168,7 @@ handlers.UNIT_CONNECTION = handlers.GROUP_ROSTER_UPDATE
 function handlers.SPELLS_CHANGED() ns.Refresh() end
 
 function handlers.ENCOUNTER_START()
-    -- Anything already in the meter belongs to the pull before this one.
-    ns.Game:NoteSessions()
-    ns.model:PullStarted(time())
+    if ns.model:PullStarted(time()) then ns.Game:NoteSessions() end
     ns.Game.afterPullDue = true
     ns.Game:WantScan()
     if ns.db.options.hideInCombat and not ns.testModel then ns.shrunk = true end

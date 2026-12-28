@@ -284,6 +284,9 @@ function Game:Tick()
         self.scanAt = nil
         return
     end
+    -- Now, not when the next pull starts: the meter can have its session before
+    -- you are in combat yourself.
+    if ns.model.pull and not ns.model.pull.stop then self:NoteSessions() end
     ns.model:PullEnded(time())
     if not self.scanAt then
         self.scanAt = GetTime() + RETRY_SECONDS

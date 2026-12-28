@@ -417,9 +417,11 @@ function Fake.Start(T, raid, saved, meter)
         world.fire("PLAYER_REGEN_ENABLED")
     end
     -- One whole pull. uses: guid -> healing, deaths: guid -> true.
+    -- The meter has the new session before your own fight starts, as when the
+    -- tank gets into combat first.
     function world.pull(id, uses, deaths)
-        world.enterCombat()
         world.meter[id] = {uses = uses or {}, deaths = deaths or {}}
+        world.enterCombat()
         world.wait(30)
         world.leaveCombat()
     end
