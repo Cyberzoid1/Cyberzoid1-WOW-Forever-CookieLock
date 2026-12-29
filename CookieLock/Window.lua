@@ -347,10 +347,10 @@ function Window:Refresh(summary)
     self.title:SetText(ns.testModel and "Cookies (test)" or "Cookies")
     if problem then
         self.count:SetText("|cffff5040Damage meter off|r")
-    elseif summary.count == 0 then
-        self.count:SetText(summary.color == "gray" and "" or "All set")
-    else
+    elseif summary.count > 0 then
         self.count:SetText(summary.count .. (summary.count == 1 and " needs one" or " need one"))
+    else
+        self.count:SetText(summary.unsure > 0 and summary.unsure .. " not sure" or "All set")
     end
     self:RefreshRange()
 end

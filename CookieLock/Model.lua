@@ -39,7 +39,6 @@ function Model.New(options, ignored)
     return setmetatable({
         options = options,
         ignored = ignored,
-        armed = false,          -- true once Everyone has one was pressed
         players = {},           -- guid -> status record
         list = {},              -- the current group, in order
         roster = {},            -- guid -> entry in list
@@ -78,7 +77,7 @@ function Model:SetRoster(members, now)
         end
     end
     if before > 0 and after > 0 and not sameGroup(shared, before, after) then
-        self.players, self.armed = {}, false
+        self.players = {}
     end
 
     local roster = {}
@@ -143,7 +142,6 @@ function Model:SetOwnCount(count, now)
 end
 
 function Model:EveryoneHasOne(now)
-    self.armed = true
     for _, member in ipairs(self.list) do
         if not member.isSelf then
             local record = self.players[member.guid]
@@ -153,7 +151,6 @@ function Model:EveryoneHasOne(now)
 end
 
 function Model:Clear(now)
-    self.armed = false
     for _, member in ipairs(self.list) do
         if not member.isSelf then setStatus(self.players[member.guid], "unsure", now, true) end
     end
@@ -372,14 +369,14 @@ function Model:RoleColor(role)
     return self.options.damageColor
 end
 
--- color: green, yellow or red. Gray while someone is Not sure, unless you
--- pressed Everyone has one: green would be a guess.
+-- color: red or yellow when someone is known to need one. Otherwise gray while
+-- anyone is Not sure, and green once everyone has one.
 function Model:Summary()
-    local names, color, counted, unsure = {}, "green", 0, false
+    local names, color, counted, unsure = {}, "green", 0, 0
     for _, member in ipairs(self.list) do
         local status = self:Status(member.guid)
         if status ~= "ignored" then counted = counted + 1 end
-        if status == "unsure" then unsure = true end
+        if status == "unsure" then unsure = unsure + 1 end
         if status == "needs" then
             names[#names + 1] = member.isSelf and "You" or member.name
             local roleColor = self:RoleColor(member.role)
@@ -389,8 +386,8 @@ function Model:Summary()
     if self.options.colorBy == "share" then
         color = #names == 0 and "green" or #names * 3 <= counted and "yellow" or "red"
     end
-    if unsure and not self.armed then color = "gray" end
-    return {count = #names, names = names, color = color}
+    if color == "green" and unsure > 0 then color = "gray" end
+    return {count = #names, names = names, color = color, unsure = unsure}
 end
 
 function Model:OpensOnReadyCheck()
@@ -424,7 +421,7 @@ end
 -- Everything needed to carry on later. The report is left out on purpose.
 function Model:Save(now)
     return {
-        savedAt = now, armed = self.armed, players = self.players,
+        savedAt = now, players = self.players,
         lastGroup = self.lastGroup, sessions = self.sessions, pull = self.pull,
         lastRead = self.lastRead,
     }
@@ -443,7 +440,7 @@ function Model:Restore(saved, loginAt, now)
         end
     end
     if before == 0 or after == 0 or not sameGroup(shared, before, after) then return false end
-    self.players, self.lastGroup, self.armed = saved.players, saved.lastGroup, saved.armed
+    self.players, self.lastGroup = saved.players, saved.lastGroup
     self:SetRoster(self.list, now)
     return true
 end

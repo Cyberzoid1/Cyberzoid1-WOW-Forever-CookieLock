@@ -25,7 +25,7 @@ Type `/cookie test` to try it with a made-up raid. If you use another addon that
 
 ![Click a red name, press Trade, and they turn green](images/trade.png)
 
-**Before the first pull.** Hand out healthstones, then press **Everyone has one**. Anyone you didn't trade with turns dark green, which means "probably".
+**A new group.** Everyone starts as Not sure, so the mini icon is gray. Trade with people as usual and each one turns green. When someone uses theirs, they turn red after the pull, even if you never traded with them.
 
 **After a pull.** The mini icon comes back with a red 2. Click it to open the window: a tank and a healer are red. Click each name and press Trade.
 
@@ -33,7 +33,7 @@ Type `/cookie test` to try it with a made-up raid. If you use another addon that
 
 **Someone opens a trade with you.** If they need a healthstone, it goes in by itself. If they already have one, you get a note and the trade stays empty.
 
-**Another warlock refilled someone.** CookieLock can't see that, so they stay red. Right-click their name and pick **Has one**.
+**Another warlock refilled someone.** CookieLock can't see that, so they stay red. Right-click their name and pick **Has one**. If the whole group is covered, **Everyone has one** marks them all at once, and **Clear** starts over.
 
 ## Colors
 
@@ -44,6 +44,12 @@ Type `/cookie test` to try it with a made-up raid. If you use another addon that
 | Red | Needs one | Yes |
 | Pale, with ? | Not sure | Yes |
 | Gray, with lines | Ignored, such as other warlocks | No |
+
+The mini icon shows the most important thing first:
+
+1. **Red** or **yellow:** someone needs one. Red for a tank or healer, yellow for damage. You can change this in the settings.
+2. **Gray:** nobody is known to need one, but some are Not sure.
+3. **Green:** everyone has one.
 
 ## Commands
 
