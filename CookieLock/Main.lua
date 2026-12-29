@@ -104,7 +104,7 @@ local function start()
     ns.account = CookieLockAccountDB
     local _, class = UnitClass("player")
     ns.isWarlock = class == "WARLOCK"
-    -- Off on other classes, unless you allow it: they can look, but not trade.
+    -- Off on other classes, unless you allow it. There everything is read only.
     if not ns.isWarlock and ns.account.warlocksOnly then return events:UnregisterAllEvents() end
 
     CookieLockDB = CookieLockDB or {}

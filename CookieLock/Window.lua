@@ -69,7 +69,7 @@ local function rowTooltip(owner, row)
     elseif not row.isSelf and ns.isWarlock then
         lines[2] = "Click to trade"
     end
-    lines[#lines + 1] = "Right-click to change"
+    if ns.isWarlock then lines[#lines + 1] = "Right-click to change" end
     Style.Tooltip(owner, row.fullName, lines)
 end
 
@@ -112,6 +112,7 @@ local function createRow(parent)
     highlight:SetColorTexture(1, 1, 1, 0.12)
 
     row:SetScript("OnClick", function(self, button)
+        if not ns.isWarlock then return end
         if button == "RightButton" then
             openMenu(self)
         elseif not self.isSelf then
@@ -194,6 +195,9 @@ function Window:Create()
     self.count = Style.Text(frame, "GameFontHighlightSmall", "RIGHT")
     self.count:SetPoint("RIGHT", self.collapse, "LEFT", -4, 0)
 
+    frame:Hide()
+    -- Read only on other classes, so no buttons.
+    if not ns.isWarlock then return end
     self.everyone = Style.Button(frame, "Everyone has one", EVERYONE_WIDTH)
     self.everyone:SetScript("OnClick", function()
         ns.Shown():EveryoneHasOne(time())
@@ -206,7 +210,6 @@ function Window:Create()
         ns.Refresh()
     end)
     self.clear:SetPoint("LEFT", self.everyone, "RIGHT", GAP, 0)
-    frame:Hide()
 end
 
 ----------------------------------------------------------------
@@ -339,7 +342,7 @@ function Window:Refresh(summary)
     local columns = math.max(MIN_COLUMNS, #groups)
     if not Style.Locked(self.frame) then
         self.frame:SetSize(PAD * 2 + columns * COLUMN + (columns - 1) * GAP,
-            HEADER + tallest * (ROW + GAP) + FOOTER + 2)
+            HEADER + tallest * (ROW + GAP) + (ns.isWarlock and FOOTER + 2 or PAD - GAP))
     end
 
     Style.TintStone(self.stone, summary.color)

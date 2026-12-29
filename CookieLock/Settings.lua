@@ -200,37 +200,42 @@ function Page:Build()
         "Red and yellow are the mini icon's color. Anyone opens it whenever somebody needs one.")
     checkbox("hideInCombat", "Hide in combat")
     checkbox("warlocksOnly", "Only on warlocks",
-        "For all your characters, after a reload. When off, other classes can look but not trade.", true)
+        "For all your characters, after a reload. When off, other classes get a read-only view.", true)
 
     heading("Raid and party frames")
     checkbox("stones", "Show a stone on their frame", "Marks anyone who needs a cookie.")
-    choice("stoneClick", "Clicking a stone", {{"window", "Opens the window"}, {"trade", "Starts a trade"}},
-        nil, stonesOn)
+    if ns.isWarlock then
+        choice("stoneClick", "Clicking a stone", {{"window", "Opens the window"}, {"trade", "Starts a trade"}},
+            nil, stonesOn)
+    end
     choice("stoneCorner", "Stone corner", {
         {"TOPLEFT", "Top left"}, {"TOPRIGHT", "Top right"},
         {"BOTTOMLEFT", "Bottom left"}, {"BOTTOMRIGHT", "Bottom right"},
     }, nil, stonesOn)
     stepper("stoneSize", "Stone size", 10, 24, 1, " px", stonesOn)
 
-    heading("Trading")
-    checkbox("fillTrade", "Put the healthstone in for me",
-        "When a trade opens with someone who needs one, or might. You still press Trade.")
-    checkbox("groupOnly", "Only for my party or raid",
-        "Turn this off to hand cookies to anyone you trade with.")
-    checkbox("ignoreWarlocks", "Ignore other warlocks",
-        "They make their own. Right-click one to stop ignoring just them.")
-    choice("ignoredTrade", "If an ignored player takes one", {{"stop", "Stop ignoring"}, {"keep", "Keep ignoring"}})
-    local ignored = newRow("Who is ignored")
-    self.ignoredList = button(ignored, "", WIDTH / 2 - 3, CONTROL)
-    self.ignoredList:SetScript("OnClick", openIgnoredList)
-    self.controls.ignoredList = {row = ignored, show = function()
-        local count = 0
-        for _, name in pairs(ns.db.ignored) do
-            if name then count = count + 1 end
-        end
-        self.ignoredList:SetText(count == 0 and "Nobody" or "Show list (" .. count .. ")")
-        self.ignoredList:SetEnabled(count > 0)
-    end}
+    -- Other classes never trade, so they don't get these.
+    if ns.isWarlock then
+        heading("Trading")
+        checkbox("fillTrade", "Put the healthstone in for me",
+            "When a trade opens with someone who needs one, or might. You still press Trade.")
+        checkbox("groupOnly", "Only for my party or raid",
+            "Turn this off to hand cookies to anyone you trade with.")
+        checkbox("ignoreWarlocks", "Ignore other warlocks",
+            "They make their own. Right-click one to stop ignoring just them.")
+        choice("ignoredTrade", "If an ignored player takes one", {{"stop", "Stop ignoring"}, {"keep", "Keep ignoring"}})
+        local ignored = newRow("Who is ignored")
+        self.ignoredList = button(ignored, "", WIDTH / 2 - 3, CONTROL)
+        self.ignoredList:SetScript("OnClick", openIgnoredList)
+        self.controls.ignoredList = {row = ignored, show = function()
+            local count = 0
+            for _, name in pairs(ns.db.ignored) do
+                if name then count = count + 1 end
+            end
+            self.ignoredList:SetText(count == 0 and "Nobody" or "Show list (" .. count .. ")")
+            self.ignoredList:SetEnabled(count > 0)
+        end}
+    end
 
     heading("Window")
     stepper("scale", "Scale", 70, 130, 5, "%")

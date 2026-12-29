@@ -857,6 +857,38 @@ test("other classes can look, once you allow it", function()
     equal(#world.trades, 0)
 end)
 
+test("on other classes the window is read only", function()
+    local others = raid()
+    others[1][4] = "MAGE"
+    local world = Fake.Start(T, others, nil, nil, {warlocksOnly = false})
+    world.wait(1)
+    world.slash("")
+    local window = world.ns.Window
+    equal(window.everyone, nil)
+    equal(window.clear, nil)
+    equal(window.create, nil)
+    world.click(rowFor(world, "tank"), "RightButton")
+    equal(world.ns.Menu:IsOpen(), false, "nothing to correct by hand")
+    rowFor(world, "tank").scripts.OnEnter(rowFor(world, "tank"))
+
+    -- The stone on a raid frame opens the window, whatever the setting says.
+    world.ns.model:SetStatus("tank", "needs", world.now)
+    world.env.CompactRaidFrame1 = world.env.CreateFrame("Button")
+    world.env.CompactRaidFrame1.unit = "raid2"
+    world.ns.db.options.stoneClick = "trade"
+    world.ns.SetView("icon")
+    world.wait(1)
+    world.click(world.ns.FrameStones.stones[1])
+    equal(window.frame.shown, true)
+    equal(#world.trades, 0)
+
+    world.openSettings()
+    equal(world.ns.Settings.controls.fillTrade, nil, "no trading settings")
+    equal(world.ns.Settings.controls.stoneClick, nil)
+    equal(world.ns.Settings.controls.colorBy ~= nil, true)
+    equal(start().ns.Window.everyone ~= nil, true, "a warlock still has them")
+end)
+
 test("the warlocks only setting is shared by all characters", function()
     local world = start()
     world.openSettings()

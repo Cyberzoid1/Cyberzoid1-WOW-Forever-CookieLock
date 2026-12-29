@@ -35,6 +35,10 @@ local function eachUnitFrame(visit)
     end
 end
 
+local function clickTrades()
+    return ns.isWarlock and ns.db.options.stoneClick == "trade"
+end
+
 local function createStone()
     local stone = CreateFrame("Button", nil, UIParent)
     stone.border = stone:CreateTexture(nil, "BACKGROUND")
@@ -51,7 +55,7 @@ local function createStone()
     stone.picture:SetPoint("BOTTOMRIGHT", -1, 1)
     Style.DimStone(stone.picture)
     stone:SetScript("OnClick", function(self)
-        if ns.db.options.stoneClick == "trade" then
+        if clickTrades() then
             ns.Game:StartTrade(self.guid)
         else
             ns.SetView("window")
@@ -59,7 +63,7 @@ local function createStone()
     end)
     stone:SetScript("OnEnter", function(self)
         Style.Tooltip(self, self.name .. " needs a cookie", {
-            ns.db.options.stoneClick == "trade" and "Click to trade" or "Click to open CookieLock",
+            clickTrades() and "Click to trade" or "Click to open CookieLock",
         })
     end)
     stone:SetScript("OnLeave", function() GameTooltip:Hide() end)

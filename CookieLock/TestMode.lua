@@ -52,7 +52,8 @@ function ns.ToggleTest()
         ns.testModel = ns.BuildTestModel(ns.db.options, time())
         ns.viewBeforeTest, ns.reportWasOpen = ns.db.view, ns.Report.open
         ns.db.view, ns.shrunk, ns.Report.open = "window", false, true
-        ns.Print("Test mode is on, with a made-up raid. Click a name to pretend you traded. "
+        ns.Print("Test mode is on, with a made-up raid. "
+            .. (ns.isWarlock and "Click a name to pretend you traded. " or "")
             .. "Type /cookie test again to stop.")
     end
     ns.Refresh()
