@@ -46,7 +46,7 @@ function Model.New(options, ignored)
         sessions = {},          -- damage meter sessions from the last one read onward
         lastRead = nil,         -- the id of that session
         report = {},            -- guid -> cookies used and died with; never saved
-        names = {},             -- guid -> name, for the report; never saved
+        known = {},             -- guid -> entry, also for those who left; never saved
     }, Model)
 end
 
@@ -84,7 +84,7 @@ function Model:SetRoster(members, now)
     local roster = {}
     for _, member in ipairs(members) do
         roster[member.guid] = member
-        self.names[member.guid] = member.name
+        self.known[member.guid] = member
         local record = self.players[member.guid]
         if not record or isStale(record.leftAt, now) then
             record = {status = "unsure", since = 0}
@@ -169,7 +169,7 @@ end
 -- false for a warlock you stopped ignoring.
 function Model:IsIgnored(guid)
     local choice = self.ignored[guid]
-    if choice == nil then return self.options.ignoreWarlocks and otherWarlock(self.roster[guid]) end
+    if choice == nil then return self.options.ignoreWarlocks and otherWarlock(self.known[guid]) end
     return choice ~= false
 end
 
@@ -404,7 +404,8 @@ function Model:Report()
     local rows, used, died = {}, 0, 0
     for guid, tally in pairs(self.report) do
         if not self:IsIgnored(guid) then
-            rows[#rows + 1] = {name = self.names[guid] or "Unknown", used = tally.used, died = tally.died}
+            local member = self.known[guid]
+            rows[#rows + 1] = {name = member and member.name or "Unknown", used = tally.used, died = tally.died}
             used, died = used + tally.used, died + tally.died
         end
     end

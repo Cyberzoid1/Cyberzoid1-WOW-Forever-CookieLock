@@ -173,13 +173,12 @@ end
 function Window:Create()
     local frame = Style.Panel()
     self.frame = frame
-    Style.Movable(frame, frame, "window", {"RIGHT", "RIGHT", -260, 60})
+    Style.Movable(frame, "window", {"RIGHT", "RIGHT", -260, 60})
 
     self.stone = Style.Stone(frame, 14)
     self.stone:SetPoint("TOPLEFT", PAD, -4)
     self.title = Style.Text(frame, "GameFontNormalSmall")
     self.title:SetPoint("LEFT", self.stone, "RIGHT", 5, 0)
-    self.title:SetText("Cookies")
 
     self.collapse = CreateFrame("Button", nil, frame)
     self.collapse:SetSize(18, 18)
@@ -345,11 +344,7 @@ function Window:Refresh(summary)
 
     Style.TintStone(self.stone, summary.color)
     local problem = not ns.testModel and ns.Game:MeterProblem()
-    if ns.testModel then
-        self.title:SetText("Cookies (test)")
-    else
-        self.title:SetText("Cookies")
-    end
+    self.title:SetText(ns.testModel and "Cookies (test)" or "Cookies")
     if problem then
         self.count:SetText("|cffff5040Damage meter off|r")
     elseif summary.count == 0 then

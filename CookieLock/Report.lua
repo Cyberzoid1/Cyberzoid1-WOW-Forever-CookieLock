@@ -32,7 +32,7 @@ end
 function Report:Create()
     local frame = Style.Panel()
     self.frame = frame
-    Style.Movable(frame, frame, "report", {"CENTER", "CENTER", 0, 0})
+    Style.Movable(frame, "report", {"CENTER", "CENTER", 0, 0})
     local title = Style.Text(frame, "GameFontNormalSmall")
     title:SetPoint("TOPLEFT", PAD, -6)
     title:SetText("Cookie report")

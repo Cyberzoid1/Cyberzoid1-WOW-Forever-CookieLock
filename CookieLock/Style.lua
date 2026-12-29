@@ -11,8 +11,8 @@ Style.colors = {
     red = {0.90, 0.24, 0.20}, gray = {0.50, 0.52, 0.55},
 }
 
-function Style.Panel(parent)
-    local panel = CreateFrame("Frame", nil, parent or UIParent, "BackdropTemplate")
+function Style.Panel()
+    local panel = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
     panel:SetBackdrop({bgFile = WHITE, edgeFile = WHITE, edgeSize = 1})
     panel:SetBackdropColor(0.05, 0.05, 0.06, 0.9)
     panel:SetBackdropBorderColor(0.35, 0.35, 0.38, 1)
@@ -104,14 +104,14 @@ function Style.Place(frame)
     frame:SetPoint(spot[1], UIParent, spot[2], spot[3], spot[4])
 end
 
-function Style.Movable(frame, handle, key, defaultSpot)
+function Style.Movable(frame, key, defaultSpot)
     frame.spotKey, frame.defaultSpot = key, defaultSpot
     frame:SetMovable(true)
-    handle:RegisterForDrag("LeftButton")
-    handle:SetScript("OnDragStart", function()
+    frame:RegisterForDrag("LeftButton")
+    frame:SetScript("OnDragStart", function()
         if not ns.db.options.locked and not Style.Locked(frame) then frame:StartMoving() end
     end)
-    handle:SetScript("OnDragStop", function()
+    frame:SetScript("OnDragStop", function()
         if Style.Locked(frame) then return end
         frame:StopMovingOrSizing()
         local point, _, relativePoint, x, y = frame:GetPoint(1)

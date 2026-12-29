@@ -330,8 +330,10 @@ function Game:MustMakeFirst(guid)
     if not member or self.ownStones ~= 0 or self:Fighting() or not self:CreateSpell() then
         return false
     end
-    return member.isSelf
-        or plain(UnitIsConnected(member.unit)) ~= false and self:InTradeRange(member.unit)
+    if member.isSelf then return true end
+    -- Don't spend a Soul Shard on a trade that would be left empty.
+    if ns.db.options.fillTrade and ns.model:TradeWith(guid) ~= "give" then return false end
+    return plain(UnitIsConnected(member.unit)) ~= false and self:InTradeRange(member.unit)
 end
 
 -- That click has cast the spell. The trade follows when the stone arrives.

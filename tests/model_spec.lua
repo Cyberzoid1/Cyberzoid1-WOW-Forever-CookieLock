@@ -347,6 +347,18 @@ test("other warlocks start out ignored, until you say otherwise", function()
     equal(next(later.ignored), nil, "back to how they start out")
 end)
 
+test("an ignored warlock stays out of the report after leaving", function()
+    local model = newModel()
+    local list = members()
+    list[4].class = "WARLOCK"
+    model:SetRoster(list, 1)
+    model:Tally("dps1").used = 1
+    equal(#model:Report().rows, 0)
+    table.remove(list, 4)
+    model:SetRoster(list, 2)
+    equal(#model:Report().rows, 0)
+end)
+
 test("unless the setting for warlocks is off", function()
     local model = newModel({ignoreWarlocks = false})
     local list = members()

@@ -169,6 +169,17 @@ test("no stone is made for someone out of reach", function()
     equal(#world.casts, 0)
 end)
 
+test("no stone is made for someone who wouldn't get it", function()
+    local world = outOfStones()
+    world.ns.model:SetStatus("tank", "has", world.now)
+    world.clickName(rowFor(world, "tank"))
+    equal(#world.casts, 0)
+    equal(world.trades[1], "tank", "the trade still opens")
+    world.settings.fillTrade(false)
+    world.clickName(rowFor(world, "tank"))
+    equal(#world.casts, 1, "you put it in yourself, so it's up to you")
+end)
+
 test("clicking your own name makes you a stone, and nothing more", function()
     local world = outOfStones()
     local hints = {}

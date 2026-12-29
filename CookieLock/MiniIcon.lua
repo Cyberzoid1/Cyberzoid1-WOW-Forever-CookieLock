@@ -55,7 +55,7 @@ function MiniIcon:Create()
     end)
     frame:SetScript("OnEnter", showTooltip)
     frame:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    Style.Movable(frame, frame, "icon", {"RIGHT", "RIGHT", -216, 115})
+    Style.Movable(frame, "icon", {"RIGHT", "RIGHT", -216, 115})
     frame:Hide()
 end
 

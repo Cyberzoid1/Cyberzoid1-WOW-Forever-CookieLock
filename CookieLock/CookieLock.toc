@@ -2,10 +2,11 @@
 ## Title: CookieLock
 ## Notes: Warlock healthstone tracker: see who needs a new one after each pull, and click to trade.
 ## Author: Cyberzoid1
-## Version: 0.1.0
+## Version: 1.0.0
 ## Category: Warlock
 ## IconTexture: Interface\Icons\INV_Stone_04
 ## SavedVariablesPerCharacter: CookieLockDB
+## X-License: MIT
 ## X-Website: https://github.com/Cyberzoid1/Cyberzoid1-WOW-Forever-CookieLock
 
 Model.lua
