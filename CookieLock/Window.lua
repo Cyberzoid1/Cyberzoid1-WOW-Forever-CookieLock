@@ -66,7 +66,7 @@ local function rowTooltip(owner, row)
     elseif owner ~= row then
         lines[2] = ns.db.clickTwice and "Click to make a stone, then click again to trade"
             or "Click to make a stone and trade it"
-    elseif not row.isSelf then
+    elseif not row.isSelf and ns.isWarlock then
         lines[2] = "Click to trade"
     end
     lines[#lines + 1] = "Right-click to change"
@@ -229,7 +229,7 @@ local function createTooltip(button)
 end
 
 function Window:AttachCreate()
-    if ns.Game:Fighting() then return end
+    if not ns.isWarlock or ns.Game:Fighting() then return end
     local button = self.create
     if not button then
         button = Style.Button(self.frame, "Create stone", CREATE_WIDTH,

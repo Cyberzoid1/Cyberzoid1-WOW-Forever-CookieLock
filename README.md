@@ -65,7 +65,7 @@ The mini icon shows the most important thing first:
 ## Good to know
 
 - Uses show up a few seconds after your whole group leaves combat. WoW hides them during a fight.
-- It only runs on warlocks.
+- It runs only on warlocks. To see who needs one on your other characters too, turn off **Only on warlocks** in the settings, or type `/cookie on` there. They can look, but not trade.
 
 ## Development
 

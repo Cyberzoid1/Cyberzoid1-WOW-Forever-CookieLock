@@ -7,7 +7,7 @@ local Style = ns.Style
 local Page = {controls = {}}
 ns.Settings = Page
 
-local LEFT, CONTROL, WIDTH, ROW, HEADING = 16, 270, 372, 24, 26
+local LEFT, CONTROL, WIDTH, ROW, HEADING = 16, 270, 372, 23, 25
 local LABEL, OPTION = "GameFontHighlightMedium", "GameFontHighlight"
 
 local COLORS = {{"red", "Red", "red"}, {"yellow", "Yellow", "yellow"}, {"green", "Stay green", "green"}}
@@ -132,17 +132,23 @@ function Page:Build()
             for value, option in pairs(options) do drawOption(option, value == ns.db.options[key]) end
         end}
     end
-    local function checkbox(key, name, tooltip)
+    -- account: saved for all your characters instead of just this one.
+    local function checkbox(key, name, tooltip, account)
+        local saved = account and ns.account or ns.db.options
         local row = newRow(name, tooltip)
         local control = CreateFrame("CheckButton", nil, row, "UICheckButtonTemplate")
         control:SetSize(24, 24)
         control:SetPoint("LEFT", CONTROL - 4, 0)
         -- Clicking the name works too.
         control:SetHitRectInsets(-(CONTROL - LEFT - 10), 0, 0, 0)
-        control:SetScript("OnClick", function() Page:Set(key, not ns.db.options[key]) end)
+        control:SetScript("OnClick", function()
+            saved[key] = not saved[key]
+            ns.ApplySettings()
+            Page:Refresh()
+        end)
         explain(control, name, tooltip)
         self.controls[key] = {row = row, button = control, show = function()
-            control:SetChecked(ns.db.options[key])
+            control:SetChecked(saved[key])
         end}
     end
     local function button(row, text, width, x)
@@ -193,6 +199,8 @@ function Page:Build()
         {{"off", "Never"}, {"red", "If red"}, {"yellow", "Yellow or red"}, {"anyone", "Anyone"}},
         "Red and yellow are the mini icon's color. Anyone opens it whenever somebody needs one.")
     checkbox("hideInCombat", "Hide in combat")
+    checkbox("warlocksOnly", "Only on warlocks",
+        "For all your characters, after a reload. When off, other classes can look but not trade.", true)
 
     heading("Raid and party frames")
     checkbox("stones", "Show a stone on their frame", "Marks anyone who needs a cookie.")
@@ -244,6 +252,7 @@ function Page:Create()
     frame.OnCommit = function() end
     frame.OnDefault = function()
         for key, value in pairs(ns.Model.defaults) do ns.db.options[key] = value end
+        ns.account.warlocksOnly = true
         ns.ApplySettings()
         Page:Refresh()
     end

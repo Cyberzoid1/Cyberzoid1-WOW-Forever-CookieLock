@@ -314,7 +314,7 @@ end
 -- Click a name: opens the trade window. You press Trade.
 function Game:StartTrade(guid)
     local member = ns.model.roster[guid]
-    if not member or member.isSelf then return end
+    if not member or member.isSelf or not ns.isWarlock then return end
     if self:Fighting() then return ns.Hint("You can't trade in combat.") end
     if plain(UnitIsConnected(member.unit)) == false then
         return ns.Hint(member.name .. " is offline.")
@@ -411,6 +411,8 @@ end
 function Game:TradeOpened()
     local trade = {offer = readOffer()}
     self.trade = trade
+    -- On another class the stone in your bags is your own.
+    if not ns.isWarlock then return end
     self:AnswerTrade()
     if trade.answered or self:Fighting() or not ns.db.options.fillTrade then return end
     C_Timer.After(0.5, function()

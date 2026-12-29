@@ -132,12 +132,13 @@ end
 
 -- Names that may be missing in the real game too, so reading them is fine.
 local function mayBeMissing(name)
-    return name == "CookieLockDB" or name:match("^Compact") or name:match("^SLASH_")
+    return name == "CookieLockDB" or name == "CookieLockAccountDB" or name:match("^Compact") or name:match("^SLASH_")
 end
 
 -- raid: {guid, first, last, class, role, group}, you first.
 -- saved: saved data from before a reload. meter: sessions the game already has.
-function Fake.Start(T, raid, saved, meter)
+-- account: what is saved for all characters together.
+function Fake.Start(T, raid, saved, meter, account)
     local world = {
         now = 1000, raid = raid, inRaid = true, combat = {}, lockdown = false, encounter = false,
         far = {}, offline = {}, bags = 1, meter = meter or {}, meterOn = true, meterHidden = false,
@@ -253,7 +254,7 @@ function Fake.Start(T, raid, saved, meter)
             DamageMeterType = {HealingDone = 2, Deaths = 9},
         },
         GetCursorPosition = function() return 400, 300 end,
-        CookieLockDB = saved,
+        CookieLockDB = saved, CookieLockAccountDB = account,
     }
 
     env.CreateFrame = function(kind, _, parent, template)

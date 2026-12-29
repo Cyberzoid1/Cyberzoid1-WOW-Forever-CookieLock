@@ -100,9 +100,12 @@ end
 local events = CreateFrame("Frame")
 
 local function start()
-    -- Nothing to do on other classes, so stop listening altogether.
+    CookieLockAccountDB = CookieLockAccountDB or {warlocksOnly = true}
+    ns.account = CookieLockAccountDB
     local _, class = UnitClass("player")
-    if class ~= "WARLOCK" then return events:UnregisterAllEvents() end
+    ns.isWarlock = class == "WARLOCK"
+    -- Off on other classes, unless you allow it: they can look, but not trade.
+    if not ns.isWarlock and ns.account.warlocksOnly then return events:UnregisterAllEvents() end
 
     CookieLockDB = CookieLockDB or {}
     local db = CookieLockDB
@@ -251,8 +254,16 @@ local commands = {
 SLASH_COOKIELOCK1 = "/cookie"
 SLASH_COOKIELOCK2 = "/cookielock"
 SlashCmdList.COOKIELOCK = function(message)
-    if not ns.ready then return ns.Print("CookieLock only runs on a warlock.") end
-    local run = commands[message:lower():match("^%s*(%S*)")]
+    local word = message:lower():match("^%s*(%S*)")
+    if not ns.ready then
+        if word == "on" and ns.account then
+            ns.account.warlocksOnly = false
+            return ns.Print("CookieLock now runs on every class. Type /reload to start it.")
+        end
+        return ns.Print("CookieLock runs only on warlocks. To see who needs a cookie on this character too, "
+            .. "type /cookie on.")
+    end
+    local run = commands[word]
     if run then
         run()
     else

@@ -11,4 +11,5 @@ First release.
 - Healthstone marks on Blizzard's raid and party frames
 - Right-click to correct or ignore someone; other warlocks start out ignored
 - Cookie report for the session
+- Runs only on warlocks, with a setting to let your other characters look too
 - Settings under Esc, Options, AddOns

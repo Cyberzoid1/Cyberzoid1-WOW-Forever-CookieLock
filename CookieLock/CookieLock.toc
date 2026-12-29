@@ -5,6 +5,7 @@
 ## Version: 1.0.0
 ## Category: Warlock
 ## IconTexture: Interface\Icons\INV_Stone_04
+## SavedVariables: CookieLockAccountDB
 ## SavedVariablesPerCharacter: CookieLockDB
 ## X-License: MIT
 ## X-Website: https://github.com/Cyberzoid1/Cyberzoid1-WOW-Forever-CookieLock
