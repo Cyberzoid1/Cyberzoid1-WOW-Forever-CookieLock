@@ -261,8 +261,11 @@ local commands = {
     debug = function()
         if not ns.isWarlock then return end
         ns.Print(ns.Sync:ToggleDebug()
-            and "Debug log on. It writes down every sync message, and stays on until you type this again."
-            or "Debug log off. Type /reload to save it to disk.")
+            and "Debug log on, until you type this again. To copy it, type /cookie log."
+            or "Debug log off. To copy it, type /cookie log.")
+    end,
+    log = function()
+        if ns.isWarlock then ns.Sync:ShowLog() end
     end,
 }
 
@@ -282,6 +285,6 @@ SlashCmdList.COOKIELOCK = function(message)
     if run then
         run()
     else
-        ns.Print("/cookie opens or hides the window. Also: /cookie test, report, settings, reset, status, debug.")
+        ns.Print("/cookie opens or hides the window. Also: /cookie test, report, settings, reset, status, debug, log.")
     end
 end

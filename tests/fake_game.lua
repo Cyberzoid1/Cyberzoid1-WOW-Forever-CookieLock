@@ -21,6 +21,7 @@ local METHODS = set([[
     SetTexture SetVertexColor SetWidth SetWordWrap Show StartMoving StopMovingOrSizing
     SetMouseClickEnabled SetOwner AddLine AddMessage SetMotionScriptsWhileDisabled SetDisabledFontObject
     SetStartPoint SetEndPoint SetThickness
+    SetMultiLine SetAutoFocus SetScrollChild SetFocus HighlightText
     SetFontObject GetStringWidth GetEffectiveScale IsMouseOver UnregisterEvent UnregisterAllEvents SetChecked SetHitRectInsets
 ]])
 
@@ -186,6 +187,7 @@ function Fake.Start(T, raid, saved, meter, account)
         LE_PARTY_CATEGORY_INSTANCE = 2,
         IsInInstance = function() return false, "none" end,
         date = os.date,
+        C_Log = {LogMessage = function(line) world.gameLog = line end},
         C_ChatInfo = {
             RegisterAddonMessagePrefix = function(prefix) world.prefix = prefix return 0 end,
             InChatMessagingLockdown = function() return world.blocked end,

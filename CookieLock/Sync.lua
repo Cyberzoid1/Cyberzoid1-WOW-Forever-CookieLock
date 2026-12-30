@@ -21,7 +21,7 @@ local PEOPLE, LONGEST = 10, 200         -- per message; the game allows 255
 local BURST = 10
 local LONGEST_PAUSE, BLOCKED_PAUSE = 60, 10
 local SCAN_PATIENCE = 10
-local LOG_LINES, LOG_TRIM = 3000, 1000
+local LOG_LINES, LOG_TRIM, LOG_SHOWN = 3000, 1000, 400
 
 ----------------------------------------------------------------
 -- The debug log: /cookie debug
@@ -34,7 +34,47 @@ function Sync:Log(...)
         log = {unpack(log, LOG_TRIM + 1)}
         ns.db.log = log
     end
-    log[#log + 1] = date("%m-%d %H:%M:%S") .. "  " .. table.concat({...}, "  ")
+    local line = date("%m-%d %H:%M:%S") .. "  " .. table.concat({...}, "  ")
+    log[#log + 1] = line
+    -- Saved data only reaches the disk on a reload or logout. WoW's own log may
+    -- be written sooner.
+    pcall(C_Log.LogMessage, "CookieLock  " .. line)
+end
+
+local function createLogWindow()
+    local window = ns.Style.Panel()
+    window:SetSize(620, 340)
+    window:SetPoint("CENTER")
+    window:SetFrameStrata("DIALOG")
+    local title = ns.Style.Text(window)
+    title:SetPoint("TOPLEFT", 10, -9)
+    title:SetText("Press Ctrl+C to copy the log, then Esc to close.")
+    local scroll = CreateFrame("ScrollFrame", nil, window, "UIPanelScrollFrameTemplate")
+    scroll:SetPoint("TOPLEFT", 10, -28)
+    scroll:SetPoint("BOTTOMRIGHT", -30, 10)
+    local box = CreateFrame("EditBox", nil, scroll)
+    box:SetMultiLine(true)
+    box:SetAutoFocus(false)
+    box:SetFontObject("GameFontHighlightSmall")
+    box:SetWidth(575)
+    box:SetScript("OnEscapePressed", function() window:Hide() end)
+    scroll:SetScrollChild(box)
+    window.box = box
+    return window
+end
+
+-- /cookie log: the newest lines, selected and ready to copy.
+function Sync:ShowLog()
+    local log = ns.db.log
+    if not log then return ns.Print("There is no log yet. Type /cookie debug to start one.") end
+    self.logWindow = self.logWindow or createLogWindow()
+    local text = table.concat(log, "\n", math.max(1, #log - LOG_SHOWN + 1))
+    self.logWindow:Show()
+    local box = self.logWindow.box
+    -- WoW reads a | as the start of a color or link.
+    box:SetText((text:gsub("|", "/")))
+    box:SetFocus()
+    box:HighlightText()
 end
 
 function Sync:ToggleDebug()

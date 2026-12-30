@@ -345,6 +345,8 @@ test("the debug log writes everything down, and starts over each time", function
     local nix, _, wait = pair()
     wait(6)
     equal(nix.ns.db.log, nil)
+    nix.slash("log")
+    equal(nix.ns.Sync.logWindow, nil, "nothing to show yet")
     nix.slash("debug")
     give(nix, "tank")
     wait(3)
@@ -354,6 +356,14 @@ test("the debug log writes everything down, and starts over each time", function
     equal(text:find("sent  change  RAID  Success  1C|tank:2:", 1, true) ~= nil, true, text)
     equal(text:find("my own", 1, true) ~= nil, true)
     equal(text:find("BLOCKED by the game", 1, true) ~= nil, true)
+    equal(nix.gameLog:match("^CookieLock  %d%d%-%d%d ") ~= nil, true, "in the game's own log as well")
+    nix.slash("log")
+    local window = nix.ns.Sync.logWindow
+    equal(window.shown, true)
+    equal(window.box.text:find("1C/tank:2:", 1, true) ~= nil, true)
+    equal(window.box.text:find("|", 1, true), nil)
+    window.box.scripts.OnEscapePressed(window.box)
+    equal(window.shown, false)
     nix.slash("status")
     for _ = 1, 4000 do nix.ns.Sync:Log("filler") end
     equal(#nix.ns.db.log <= 3000, true, "it can't grow forever")
