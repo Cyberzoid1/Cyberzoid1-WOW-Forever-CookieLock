@@ -78,7 +78,7 @@ function FrameStones:Refresh()
             if ns.Plain(frame:IsVisible()) ~= true then return end
             local guid = raiderOn(frame)
             local member = guid and ns.model.roster[guid]
-            if not member or ns.model:Status(guid) ~= "needs" then return end
+            if not member or not ns.model:NeedsYours(guid) then return end
             used = used + 1
             local stone = self.stones[used] or createStone()
             self.stones[used] = stone

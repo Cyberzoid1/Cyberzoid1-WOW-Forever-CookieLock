@@ -23,12 +23,15 @@ for index, itemID in ipairs({
 -- Create Healthstone, best rank first.
 local CREATE_SPELLS = {11730, 11729, 5699, 6202, 6201}
 
-Game.SHARD = 6265
+Game.SHARD, Game.SOULSTONE = 6265, 5232
+local SOULSTONES, SOULSTONE_LEVEL = {5232, 16892, 16893, 16895, 16896}, 18
 
 local RETRY_SECONDS, MAX_TRIES = 2, 60
 local TRADE_SLOTS = 6
 -- Casting takes a few seconds; after this long a planned trade is dropped.
 local MAKE_SECONDS = 8
+-- A trade that opens this soon after you clicked a name is that one.
+local CLICK_SECONDS = 10
 
 ----------------------------------------------------------------
 -- Safe reading
@@ -187,6 +190,22 @@ function Game:ReadBags()
     end
 end
 
+-- When you can use a soulstone again, in time(). 0 is now, nil is unknown.
+function Game:SoulstoneReadyAt()
+    if (plain(UnitLevel("player")) or 0) < SOULSTONE_LEVEL then return nil end
+    local latest
+    for _, itemID in ipairs(SOULSTONES) do
+        local start, duration = C_Container.GetItemCooldown(itemID)
+        start, duration = plain(start), plain(duration)
+        -- Shorter ones are only the pause after casting something else.
+        if start and duration then
+            latest = math.max(latest or 0, duration > 60 and start + duration or 0)
+        end
+    end
+    if not latest then return nil end
+    return latest > GetTime() and math.floor(time() + latest - GetTime() + 0.5) or 0
+end
+
 ----------------------------------------------------------------
 -- The damage meter
 ----------------------------------------------------------------
@@ -323,6 +342,7 @@ function Game:StartTrade(guid)
         return ns.Hint(member.name .. " is offline.")
     end
     if not self:InTradeRange(member.unit) then return ns.Hint(member.name .. " is too far away.") end
+    self.clicked = {guid = guid, at = GetTime()}
     InitiateTrade(member.unit)
 end
 
@@ -336,7 +356,7 @@ function Game:MustMakeFirst(guid)
     if member.isSelf then return true end
     if not ns.db.options.trading then return false end
     -- Don't spend a Soul Shard on a trade that would be left empty.
-    if ns.model:FillsTrades() and ns.model:TradeWith(guid) ~= "give" then return false end
+    if ns.model:FillsTrades() and ns.model:TradeWith(guid, true) ~= "give" then return false end
     return plain(UnitIsConnected(member.unit)) ~= false and self:InTradeRange(member.unit)
 end
 
@@ -413,8 +433,9 @@ end
 -- Every trade comes through here: a name you clicked, one you started
 -- yourself, or one they started.
 function Game:TradeOpened()
-    local trade = {offer = readOffer()}
-    self.trade = trade
+    local trade, clicked = {offer = readOffer()}, self.clicked
+    self.trade, self.clicked = trade, nil
+    trade.clicked = clicked and GetTime() - clicked.at < CLICK_SECONDS and clicked.guid
     -- On another class the stone in your bags is your own.
     if not ns.isWarlock then return end
     self:AnswerTrade()
@@ -436,7 +457,7 @@ function Game:AnswerTrade()
     trade.answered = true
     -- They may have only just joined.
     if self.rosterPending then self:ReadRoster() end
-    local answer, name = ns.model:TradeWith(trade.guid), readName("NPC") or "This player"
+    local answer, name = ns.model:TradeWith(trade.guid, trade.clicked == trade.guid), readName("NPC") or "This player"
     if answer == "has" then return ns.Hint(name .. " already has a healthstone.") end
     if answer == "assumed" then return ns.Hint(name .. " should already have a healthstone.") end
     if answer ~= "give" or trade.offer.stones + trade.offer.others > 0 then return end

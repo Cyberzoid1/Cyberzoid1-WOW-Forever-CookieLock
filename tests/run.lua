@@ -21,7 +21,7 @@ function T.load(file, ns)
     return ns
 end
 
-for _, spec in ipairs({"model_spec", "addon_spec"}) do
+for _, spec in ipairs({"model_spec", "addon_spec", "sync_spec"}) do
     assert(loadfile(root .. "tests/" .. spec .. ".lua"))(T)
 end
 

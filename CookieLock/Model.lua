@@ -21,6 +21,7 @@ Model.defaults = {
     fillTrade = true,
     groupOnly = true,
     ignoreWarlocks = true,
+    sync = true,
     ignoredTrade = "stop",      -- stop, keep
     readyCheck = "red",         -- off, red, yellow, anyone
     afterPull = "last",         -- last, window
@@ -47,6 +48,8 @@ function Model.New(options, ignored)
         lastRead = nil,         -- the id of that session
         report = {},            -- guid -> cookies used and died with; never saved
         known = {},             -- guid -> entry, also for those who left; never saved
+        warlocks = {},          -- guid -> what another warlock's CookieLock reports; never saved
+        news = {},              -- guid -> true for what other warlocks should hear
     }, Model)
 end
 
@@ -107,6 +110,10 @@ function Model:SetRoster(members, now)
         end
     end
 
+    for guid in pairs(self.warlocks) do
+        if not roster[guid] or roster[guid].online == false then self.warlocks[guid] = nil end
+    end
+
     self.list, self.roster = members, roster
     if after > 0 then
         self.lastGroup = {}
@@ -121,14 +128,16 @@ end
 ----------------------------------------------------------------
 
 -- settled: nothing used in the pull being read can have come after this.
-local function setStatus(record, status, now, settled)
-    record.status, record.since, record.settled = status, now, settled or nil
+-- proof: when this was last really known, if that is older. For other warlocks.
+local function setStatus(record, status, now, settled, proof)
+    record.status, record.since, record.settled, record.proof = status, now, settled or nil, proof
 end
 
 function Model:SetStatus(guid, status, now)
     local member, record = self.roster[guid], self.players[guid]
     if not member or member.isSelf then return end
     setStatus(record, status, now, true)
+    self.news[guid] = status == "has" or nil
 end
 
 -- Your own row comes from your bags.
@@ -144,21 +153,28 @@ end
 
 function Model:EveryoneHasOne(now)
     for _, member in ipairs(self.list) do
-        if not member.isSelf then
+        if not member.isSelf and not self.warlocks[member.guid] then
             local record = self.players[member.guid]
-            setStatus(record, record.status == "has" and "has" or "assumed", now, true)
+            if record.status == "has" then
+                setStatus(record, "has", now, true, record.proof or record.since)
+            else
+                setStatus(record, "assumed", now, true)
+                self.news[member.guid] = true
+            end
         end
     end
 end
 
 function Model:Clear(now)
     for _, member in ipairs(self.list) do
-        if not member.isSelf then setStatus(self.players[member.guid], "unsure", now, true) end
+        if not member.isSelf and not self.warlocks[member.guid] then
+            setStatus(self.players[member.guid], "unsure", now, true)
+        end
     end
 end
 
 -- Other warlocks make their own, so they start out ignored. There is a setting
--- for that.
+-- for that. One whose CookieLock reports to yours is shown instead.
 local function otherWarlock(member)
     return member ~= nil and member.class == "WARLOCK" and not member.isSelf
 end
@@ -167,7 +183,9 @@ end
 -- false for a warlock you stopped ignoring.
 function Model:IsIgnored(guid)
     local choice = self.ignored[guid]
-    if choice == nil then return self.options.ignoreWarlocks and otherWarlock(self.known[guid]) end
+    if choice == nil then
+        return self.options.ignoreWarlocks and not self.warlocks[guid] and otherWarlock(self.known[guid])
+    end
     return choice ~= false
 end
 
@@ -185,10 +203,12 @@ end
 
 -- A trade with this player has opened. "give" puts a healthstone in, any other
 -- answer is why not, and nil leaves the trade alone without a word.
-function Model:TradeWith(guid)
+-- clicked: you opened it by clicking their name.
+function Model:TradeWith(guid, clicked)
     if not self:FillsTrades() then return nil end
     if not self.roster[guid] then return not self.options.groupOnly and "give" or nil end
     local status = self:Status(guid)
+    if status == "needs" and self:MakesOwn(guid) and not clicked then return nil end
     return (status == "needs" or status == "unsure") and "give" or status
 end
 
@@ -200,6 +220,7 @@ function Model:Trade(guid, offer, result, now, settled)
     if not self.roster[guid] or offer.stones == 0 then return false end
     if result == "refused" and offer.others > 0 then return false end
     setStatus(self.players[guid], "has", now, settled)
+    self.news[guid] = true
     if result == "completed" and self.options.ignoredTrade == "stop" then
         self:SetIgnored(guid, false)
     end
@@ -304,8 +325,9 @@ function Model:ReadSession(id, uses, deaths, now)
                 tally.used = tally.used + 1
                 if not (member and member.isSelf) then
                     if record.since <= from then
-                        -- When it was used is hidden, so date it to the start.
-                        record.status, record.since = "needs", from
+                        -- When it was used is hidden, so date it to the start. A
+                        -- stone handed out right after the pull is then newer.
+                        setStatus(record, "needs", from)
                     elseif record.since <= to
                         and (not record.settled or record.since < again and again < to) then
                         record.status = "unsure"
@@ -321,6 +343,75 @@ function Model:ReadSession(id, uses, deaths, now)
     for other in pairs(self.sessions) do
         if other < id then self.sessions[other] = nil end
     end
+end
+
+----------------------------------------------------------------
+-- What other warlocks' copies know
+----------------------------------------------------------------
+
+local CODES = {needs = 0, assumed = 1, has = 2}
+local STATUS = {[0] = "needs", "assumed", "has"}
+
+-- What you know: guid, code and since when. only: a set of guids to pick from.
+function Model:Facts(only)
+    local facts = {}
+    for _, member in ipairs(self.list) do
+        local guid = member.guid
+        local record, code = self.players[guid], CODES[self:Status(guid)]
+        if code and not member.isSelf and not self.warlocks[guid] and (not only or only[guid]) then
+            facts[#facts + 1] = {guid = guid, code = code, since = record.proof or record.since}
+        end
+    end
+    return facts
+end
+
+-- Would this change the mind of someone who believes theirs?
+function Model.IsNews(fact, theirs)
+    if not theirs then return true end
+    return fact.code == 2 and (theirs.code == 1 or theirs.code == 0 and fact.since > theirs.since)
+end
+
+-- Another copy says this. It fills in what you don't know, and only a newer Has
+-- one changes what you do know. True when it changed something.
+function Model:Hear(fact)
+    local member, record = self.roster[fact.guid], self.players[fact.guid]
+    if not member or member.isSelf or self.warlocks[fact.guid] then return false end
+    local status, since = record.status, fact.since
+    if status == "unsure" then
+        -- Older news is from before Clear, or before they went offline.
+        if since < record.since then return false end
+        setStatus(record, STATUS[fact.code], since, true)
+        return true
+    end
+    if fact.code ~= 2 or status == "needs" and since <= record.since then return false end
+    local proof = status == "has" and math.max(since, record.proof or record.since) or since
+    setStatus(record, "has", math.max(since, record.since), true, proof)
+    return status ~= "has"
+end
+
+-- What another warlock's copy says about its owner. Nobody knows better.
+function Model:HearWarlock(guid, shards, stone, readyAt, now)
+    if not otherWarlock(self.roster[guid]) then return false end
+    self.warlocks[guid] = {shards = shards, readyAt = readyAt}
+    setStatus(self.players[guid], stone and "has" or "needs", now, true)
+    return true
+end
+
+function Model:ForgetWarlocks()
+    self.warlocks = {}
+end
+
+function Model:HasOtherWarlock()
+    for _, member in ipairs(self.list) do
+        if otherWarlock(member) and member.online ~= false then return true end
+    end
+    return false
+end
+
+-- They have the shards to make their own healthstone.
+function Model:MakesOwn(guid)
+    local report = self.warlocks[guid]
+    return report ~= nil and report.shards > 0
 end
 
 ----------------------------------------------------------------
@@ -356,15 +447,21 @@ function Model:Groups()
             online = member.online ~= false, isSelf = member.isSelf,
             label = member.isSelf and "You" or seen[short] > 1 and member.name or short,
             status = self:Status(member.guid),
+            report = not self:IsIgnored(member.guid) and self.warlocks[member.guid] or nil,
         }
     end
     table.sort(groups, function(a, b) return a.number < b.number end)
     return groups
 end
 
+-- They need one, and it has to come from you.
+function Model:NeedsYours(guid)
+    return self:Status(guid) == "needs" and not self:MakesOwn(guid)
+end
+
 function Model:SomeoneNeedsOne()
     for _, member in ipairs(self.list) do
-        if self:Status(member.guid) == "needs" then return true end
+        if self:NeedsYours(member.guid) then return true end
     end
     return false
 end
@@ -383,7 +480,7 @@ function Model:Summary()
         local status = self:Status(member.guid)
         if status ~= "ignored" then counted = counted + 1 end
         if status == "unsure" then unsure = unsure + 1 end
-        if status == "needs" then
+        if self:NeedsYours(member.guid) then
             names[#names + 1] = member.isSelf and "You" or member.name
             local roleColor = self:RoleColor(member.role)
             if URGENCY[roleColor] > URGENCY[color] then color = roleColor end

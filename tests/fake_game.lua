@@ -26,6 +26,7 @@ local METHODS = set([[
 
 local widget = {}
 
+local unpack = table.unpack or unpack
 local function newWidget(kind, parent, template)
     return setmetatable({
         kind = kind, parent = parent, template = template, shown = true, scripts = {},
@@ -141,7 +142,7 @@ end
 function Fake.Start(T, raid, saved, meter, account)
     local world = {
         now = 1000, raid = raid, inRaid = true, combat = {}, lockdown = false, encounter = false,
-        far = {}, offline = {}, bags = 1, shards = 32, meter = meter or {}, meterOn = true, meterHidden = false,
+        far = {}, offline = {}, bags = 1, shards = 32, blocked = false, room = 10, sent = {}, listeners = {}, soulstone = {0, 0}, meter = meter or {}, meterOn = true, meterHidden = false,
         frames = {}, timers = {}, tickers = {}, printed = {}, hints = {}, trades = {},
         tradeSlots = {}, casts = {},
         -- What is in the first bag, by slot. bags is still how many stones you have.
@@ -181,7 +182,26 @@ function Fake.Start(T, raid, saved, meter, account)
         SlashCmdList = {}, UIParent = newWidget("Frame"), UIErrorsFrame = newWidget("Frame"),
         GameTooltip = newWidget("GameTooltip"), PartyFrame = {},
         IsInRaid = function() return world.inRaid end,
-        IsInGroup = function() return world.inRaid end,
+        IsInGroup = function(kind) return world.inRaid and (kind == nil or world.instanceGroup == true) end,
+        LE_PARTY_CATEGORY_INSTANCE = 2,
+        IsInInstance = function() return false, "none" end,
+        date = os.date,
+        C_ChatInfo = {
+            RegisterAddonMessagePrefix = function(prefix) world.prefix = prefix return 0 end,
+            InChatMessagingLockdown = function() return world.blocked end,
+            SendAddonMessage = function(prefix, text, where)
+                assert(prefix == world.prefix and #text <= 255 and where)
+                if world.blocked == true or world.refuse then return 11 end
+                if world.room < 1 then return 3 end
+                world.room = world.room - 1
+                world.sent[#world.sent + 1] = text
+                -- You get your own back too.
+                for _, other in ipairs({world, unpack(world.listeners)}) do
+                    other.fire("CHAT_MSG_ADDON", prefix, text, where, raid[1][2] .. "-" .. raid[1][3], "", 0, 0, "", 0)
+                end
+                return 0
+            end,
+        },
         GetNumGroupMembers = function() return #raid end,
         GetNumSubgroupMembers = function() return 0 end,
         GetRaidRosterInfo = function(index)
@@ -215,6 +235,10 @@ function Fake.Start(T, raid, saved, meter, account)
         UnitLevel = function(unit) return world.levels[field(1)(unit)] or 60 end,
         NUM_BAG_SLOTS = 4,
         C_Container = {
+            GetItemCooldown = function()
+                if world.soulstone == HIDDEN then return HIDDEN, HIDDEN, HIDDEN end
+                return world.soulstone[1], world.soulstone[2], 1
+            end,
             GetContainerNumSlots = function(bag) return bag == 0 and 16 or 0 end,
             GetContainerItemID = function(_, slot) return world.bags > 0 and world.bag[slot] or nil end,
             PickupContainerItem = function(_, slot)
@@ -256,6 +280,7 @@ function Fake.Start(T, raid, saved, meter, account)
         },
         Enum = {
             DamageMeterType = {HealingDone = 2, Deaths = 9},
+            SendAddonMessageResult = {Success = 0, AddonMessageThrottle = 3, AddOnMessageLockdown = 11},
         },
         GetCursorPosition = function() return 400, 300 end,
         CookieLockDB = saved, CookieLockAccountDB = account,
@@ -354,6 +379,7 @@ function Fake.Start(T, raid, saved, meter, account)
     function world.wait(seconds)
         for _ = 1, seconds do
             world.now = world.now + 1
+            world.room = math.min(10, world.room + 1)
             for _, tick in ipairs(world.tickers) do tick() end
             world.run()
         end

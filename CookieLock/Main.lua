@@ -126,8 +126,10 @@ local function start()
     ns.ready = true
     ns.ApplySettings()
     ns.Settings:Create()
+    if ns.isWarlock then ns.Sync:Start() end
     C_Timer.NewTicker(1, function()
         ns.Game:Tick()
+        if ns.isWarlock then ns.Sync:Tick() end
         if ns.visible and not ns.Game:Fighting() then
             ns.Window:RefreshRange()
             ns.FrameStones:Refresh()
@@ -216,6 +218,10 @@ function handlers.TRADE_CLOSED() ns.Game:TradeClosed() end
 function handlers.UI_INFO_MESSAGE(_, message) ns.Game:Message(message) end
 handlers.UI_ERROR_MESSAGE = handlers.UI_INFO_MESSAGE
 
+function handlers.CHAT_MSG_ADDON(...)
+    if ns.isWarlock then ns.Sync:Receive(...) end
+end
+
 function handlers.ADDON_ACTION_FORBIDDEN(name, action)
     if name == addonName then ns.Game:ActionRefused(action) end
 end
@@ -249,6 +255,14 @@ local commands = {
     end,
     status = function()
         for _, line in ipairs(ns.Game:StatusLines()) do ns.Print(line) end
+        if not ns.isWarlock then return end
+        for _, line in ipairs(ns.Sync:StatusLines()) do ns.Print(line) end
+    end,
+    debug = function()
+        if not ns.isWarlock then return end
+        ns.Print(ns.Sync:ToggleDebug()
+            and "Debug log on. It writes down every sync message, and stays on until you type this again."
+            or "Debug log off. Type /reload to save it to disk.")
     end,
 }
 
@@ -268,6 +282,6 @@ SlashCmdList.COOKIELOCK = function(message)
     if run then
         run()
     else
-        ns.Print("/cookie opens or hides the window. Also: /cookie test, report, settings, reset, status.")
+        ns.Print("/cookie opens or hides the window. Also: /cookie test, report, settings, reset, status, debug.")
     end
 end

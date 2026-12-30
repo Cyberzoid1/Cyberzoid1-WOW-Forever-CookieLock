@@ -593,12 +593,13 @@ test("only ignored rows are hatched", function()
     world.ns.model:SetIgnored("dps", true)
     world.ns.Refresh()
     world.run()
-    equal(rowFor(world, "dps").hatch[1].shown, true)
+    local lines = rowFor(world, "dps").hatch
+    equal(lines[1].shown, true)
     equal(rowFor(world, "tank").hatch, nil)
     world.ns.model:SetIgnored("dps", false)
     world.ns.Refresh()
     world.run()
-    equal(rowFor(world, "dps").hatch[1].shown, false)
+    equal(lines[1].shown, false)
 end)
 
 test("another warlock gets nothing until you stop ignoring them", function()
@@ -1021,14 +1022,16 @@ test("every command and menu works", function()
     equal(world.ns.Report.frame.shown, true)
 end)
 
-test("it never sends chat or addon messages, or opens built-in menus", function()
+test("it never sends chat, or opens built-in menus", function()
     for line in io.lines(T.root .. "CookieLock/CookieLock.toc") do
         local file = line:match("^([%w]+%.lua)")
         if file then
             local handle = assert(io.open(T.root .. "CookieLock/" .. file))
             local code = handle:read("*a")
             handle:close()
+            code = code:gsub("Send%a*AddonMessage%w*", file == "Sync.lua" and "" or "%0")
             equal(code:match("Send%a*Message"), nil, file)
+            equal(code:match("Send%a*Whisper"), nil, file)
             for _, name in ipairs({"MenuUtil", "CreateDropdown", "DropdownTemplate", "UIDropDownMenu"}) do
                 equal(code:match(name), nil, file .. ": built-in menus break in raids")
             end

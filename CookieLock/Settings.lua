@@ -7,7 +7,7 @@ local Style = ns.Style
 local Page = {controls = {}}
 ns.Settings = Page
 
-local LEFT, CONTROL, WIDTH, ROW, HEADING = 16, 270, 372, 22, 25
+local LEFT, CONTROL, WIDTH, ROW, HEADING = 16, 270, 372, 21, 25
 local LABEL, OPTION = "GameFontHighlightMedium", "GameFontHighlight"
 
 local COLORS = {{"red", "Red", "red"}, {"yellow", "Yellow", "yellow"}, {"green", "Stay green", "green"}}
@@ -219,7 +219,7 @@ function Page:Build()
 
     -- Other classes never trade, so they don't get these.
     if ns.isWarlock then
-        heading("Trading")
+        heading("Trading and other warlocks")
         checkbox("trading", "Trade from CookieLock",
             "When off, clicking a name does nothing and no healthstone is put in. "
             .. "Healthstones you trade yourself still count.")
@@ -229,6 +229,8 @@ function Page:Build()
             "Turn this off to hand cookies to anyone you trade with.", fillsTrades)
         checkbox("ignoreWarlocks", "Ignore other warlocks",
             "They make their own. Right-click one to stop ignoring just them.")
+        checkbox("sync", "Sync with other warlocks",
+            "Shares who has a healthstone with warlocks who also run CookieLock. It never uses chat.")
         choice("ignoredTrade", "If an ignored player takes one", {{"stop", "Stop ignoring"}, {"keep", "Keep ignoring"}})
         local ignored = newRow("Who is ignored")
         self.ignoredList = button(ignored, "", WIDTH / 2 - 3, CONTROL)

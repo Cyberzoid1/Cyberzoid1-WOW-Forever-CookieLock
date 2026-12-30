@@ -12,6 +12,7 @@
 
 Model.lua
 Game.lua
+Sync.lua
 Style.lua
 Menu.lua
 Window.lua

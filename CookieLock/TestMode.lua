@@ -8,7 +8,7 @@ local RAID = {
     {"Tilly Test", "PRIEST", "HEALER", 1, "has"},
     {"Dunmore Test", "ROGUE", "DAMAGER", 1, "needs"},
     {"Pesh Test", "MAGE", "DAMAGER", 1, "has"},
-    {"Ansel Test", "HUNTER", "DAMAGER", 2, "has"},
+    {"Sable Test", "WARLOCK", "DAMAGER", 2, "synced"},
     {"Odette Test", "WARRIOR", "TANK", 2, "ignored"},
     {"Jorrik Test", "SHAMAN", "DAMAGER", 2, "needs"},
     {"Maple Test", "DRUID", nil, 2, "unsure"},
@@ -29,7 +29,9 @@ function ns.BuildTestModel(options, now)
     model:EveryoneHasOne(now)
     for index, raider in ipairs(RAID) do
         local guid, status = "Test-" .. index, raider[5]
-        if status == "ignored" then
+        if status == "synced" then
+            model:HearWarlock(guid, 14, true, now + 90, now)
+        elseif status == "ignored" then
             model:SetIgnored(guid, true)
         elseif status ~= "assumed" then
             model:SetStatus(guid, status, now)
