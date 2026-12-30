@@ -146,7 +146,7 @@ end
 function Fake.Start(T, raid, saved, meter, account)
     local world = {
         now = 1000, raid = raid, inRaid = true, party = raid.party, combat = {}, lockdown = false, encounter = false,
-        far = {}, offline = {}, bags = 1, shards = 32, blocked = false, room = 10, sent = {}, listeners = {}, soulstone = {0, 0}, meter = meter or {}, meterOn = true, meterHidden = false,
+        far = {}, offline = {}, dead = {}, bags = 1, shards = 32, blocked = false, room = 10, sent = {}, listeners = {}, soulstone = {0, 0}, meter = meter or {}, meterOn = true, meterHidden = false,
         frames = {}, timers = {}, tickers = {}, printed = {}, hints = {}, trades = {},
         tradeSlots = {}, casts = {},
         -- What is in the first bag, by slot. bags is still how many stones you have.
@@ -230,6 +230,10 @@ function Fake.Start(T, raid, saved, meter, account)
         UnitGroupRolesAssigned = function(unit) return field(5)(unit) or "NONE" end,
         UnitIsUnit = function(a, b) return raider(a) == raider(b) end,
         UnitIsVisible = function() return true end,
+        UnitIsDeadOrGhost = function(unit)
+            local dead = world.dead[field(1)(unit)]
+            return dead == nil and false or dead
+        end,
         UnitIsConnected = function(unit) return not world.offline[field(1)(unit)] end,
         UnitAffectingCombat = function(unit) return world.combat[field(1)(unit)] or false end,
         CheckInteractDistance = function(unit) return not world.far[field(1)(unit)] end,

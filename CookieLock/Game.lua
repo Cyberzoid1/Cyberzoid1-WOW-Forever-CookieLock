@@ -333,17 +333,32 @@ end
 -- Trades
 ----------------------------------------------------------------
 
--- Click a name: opens the trade window. You press Trade.
+function Game:IsDead(unit)
+    return plain(UnitIsDeadOrGhost(unit)) == true
+end
+
+-- Alive, online and close enough. Being out of reach never changes a status:
+-- the dead will want a stone once they are back up.
+function Game:CanReach(unit)
+    return plain(UnitIsConnected(unit)) ~= false and not self:IsDead(unit) and not self:IsDead("player")
+        and self:InTradeRange(unit)
+end
+
+-- Click a name: opens the trade window. You press Trade. True once it asked for
+-- a trade.
 function Game:StartTrade(guid)
     local member = ns.model.roster[guid]
     if not member or member.isSelf or not ns.isWarlock then return end
     if self:Fighting() then return ns.Hint("You can't trade in combat.") end
+    if self:IsDead("player") then return ns.Hint("You can't trade while you're dead.") end
     if plain(UnitIsConnected(member.unit)) == false then
         return ns.Hint(member.name .. " is offline.")
     end
+    if self:IsDead(member.unit) then return ns.Hint(member.name .. " is dead.") end
     if not self:InTradeRange(member.unit) then return ns.Hint(member.name .. " is too far away.") end
     self.clicked = {guid = guid, at = GetTime()}
     InitiateTrade(member.unit)
+    return true
 end
 
 -- With no stone left, clicking a name makes one first. True when that is what
@@ -353,11 +368,11 @@ function Game:MustMakeFirst(guid)
     if not member or self.ownStones ~= 0 or self:Fighting() or not self:CreateSpell() then
         return false
     end
-    if member.isSelf then return true end
+    if member.isSelf then return not self:IsDead("player") end
     if not ns.db.options.trading then return false end
     -- Don't spend a Soul Shard on a trade that would be left empty.
     if ns.model:FillsTrades() and ns.model:TradeWith(guid, true) ~= "give" then return false end
-    return plain(UnitIsConnected(member.unit)) ~= false and self:InTradeRange(member.unit)
+    return self:CanReach(member.unit)
 end
 
 -- That click has cast the spell. The trade follows when the stone arrives.
@@ -378,7 +393,7 @@ function Game:TradePlanned()
         return ns.Hint("Stone ready. Click " .. member.name .. " again to trade.")
     end
     self.trade = nil
-    self:StartTrade(planned.guid)
+    if not self:StartTrade(planned.guid) then return end
     C_Timer.After(2, function()
         if not self.trade and self.ownStones > 0 and not self:Fighting() then
             ns.Hint("Click " .. member.name .. " again to trade.")

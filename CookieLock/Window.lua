@@ -141,6 +141,11 @@ end
 -- Rows
 ----------------------------------------------------------------
 
+local function isDead(row)
+    local member = not ns.testModel and not row.isSelf and ns.model.roster[row.guid]
+    return member and ns.Game:IsDead(member.unit)
+end
+
 local function rowTooltip(owner, row)
     local lines = {STATUS_TEXT[row.status]}
     if row.report then reportLines(row, lines) end
@@ -149,6 +154,8 @@ local function rowTooltip(owner, row)
     elseif owner ~= row then
         lines[#lines + 1] = ns.db.clickTwice and "Click to make a stone, then click again to trade"
             or "Click to make a stone and trade it"
+    elseif isDead(row) then
+        lines[#lines + 1] = "Dead, so no trade for now"
     elseif not row.isSelf and ns.isWarlock and ns.db.options.trading then
         lines[#lines + 1] = "Click to trade"
     end
@@ -242,7 +249,7 @@ local function drawRow(row, data, width)
     end
 end
 
--- A dim name is too far away to trade, or offline.
+-- A dim name can't be traded with now: too far away, offline or dead.
 function Window:RefreshRange()
     if not self.frame or not self.frame:IsShown() then return end
     for _, row in ipairs(self.rows) do
@@ -250,7 +257,7 @@ function Window:RefreshRange()
             local near = row.online
             if near and not row.isSelf and not ns.testModel then
                 local member = ns.model.roster[row.guid]
-                near = member ~= nil and ns.Game:InTradeRange(member.unit)
+                near = member ~= nil and ns.Game:CanReach(member.unit)
             end
             row.name:SetAlpha(near and 1 or 0.5)
             if row.report then drawSoulstone(row) end

@@ -565,6 +565,72 @@ test("too far away, offline and in combat give a hint, not a trade", function()
     equal(#world.trades, 0)
 end)
 
+test("you can't trade with the dead", function()
+    local world = start()
+    world.slash("")
+    local hints, tooltip = {}, nil
+    world.ns.Hint = function(text) hints[#hints + 1] = text end
+    world.ns.Style.Tooltip = function(_, _, lines) tooltip = table.concat(lines, ", ") end
+    world.ns.model:SetStatus("tank", "needs", world.now)
+    world.dead.tank = true
+    world.wait(1)
+    local row = rowFor(world, "tank")
+    equal(row.name.alpha, 0.5, "dimmed like someone out of reach")
+    world.clickName(row)
+    equal(#world.trades, 0)
+    equal(hints[1], "Korva Stone is dead.")
+    equal(tooltip:find("Click to trade", 1, true), nil)
+    equal(tooltip:find("Dead", 1, true) ~= nil, true)
+
+    -- No shard is spent on them either.
+    world.bags = 0
+    world.fire("BAG_UPDATE_DELAYED")
+    world.wait(1)
+    world.clickName(row)
+    equal(#world.casts, 0)
+    equal(world.ns.model:Status("tank"), "needs", "they still need one")
+    equal(world.ns.model:Summary().count, 2, "they do, and so do you")
+
+    -- Back on their feet.
+    world.dead.tank = nil
+    world.wait(1)
+    equal(row.name.alpha, 1)
+    world.clickName(row)
+    equal(#world.casts, 1)
+    -- They die again before the stone is ready. Say so once, and stop there.
+    world.dead.tank = true
+    hints = {}
+    world.bags = 1
+    world.fire("BAG_UPDATE_DELAYED")
+    world.wait(4)
+    equal(#world.trades, 0)
+    equal(table.concat(hints, " "), "Korva Stone is dead.")
+
+    -- A hidden answer isn't a reason to refuse.
+    world.dead.tank = Fake.HIDDEN
+    world.clickName(row)
+    equal(#world.trades, 1)
+end)
+
+test("while you are dead yourself, clicking does nothing but say so", function()
+    local world = start()
+    world.slash("")
+    local hints = {}
+    world.ns.Hint = function(text) hints[#hints + 1] = text end
+    world.dead.me = true
+    world.wait(1)
+    equal(rowFor(world, "tank").name.alpha, 0.5)
+    world.clickName(rowFor(world, "tank"))
+    equal(#world.trades, 0)
+    equal(hints[1], "You can't trade while you're dead.")
+    world.bags = 0
+    world.fire("BAG_UPDATE_DELAYED")
+    world.wait(1)
+    world.clickName(rowFor(world, "me"))
+    world.clickName(rowFor(world, "tank"))
+    equal(#world.casts, 0)
+end)
+
 test("the right-click menu corrects and ignores", function()
     local world = start()
     world.slash("")
