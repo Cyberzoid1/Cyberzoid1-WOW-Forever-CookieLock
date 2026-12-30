@@ -7,7 +7,7 @@ local Style = ns.Style
 local Page = {controls = {}}
 ns.Settings = Page
 
-local LEFT, CONTROL, WIDTH, ROW, HEADING = 16, 270, 372, 23, 25
+local LEFT, CONTROL, WIDTH, ROW, HEADING = 16, 270, 372, 22, 25
 local LABEL, OPTION = "GameFontHighlightMedium", "GameFontHighlight"
 
 local COLORS = {{"red", "Red", "red"}, {"yellow", "Yellow", "yellow"}, {"green", "Stay green", "green"}}
@@ -133,21 +133,22 @@ function Page:Build()
         end}
     end
     -- account: saved for all your characters instead of just this one.
-    local function checkbox(key, name, tooltip, account)
+    local function checkbox(key, name, tooltip, used, account)
         local saved = account and ns.account or ns.db.options
-        local row = newRow(name, tooltip)
+        local row = newRow(name, tooltip, used)
         local control = CreateFrame("CheckButton", nil, row, "UICheckButtonTemplate")
         control:SetSize(24, 24)
         control:SetPoint("LEFT", CONTROL - 4, 0)
         -- Clicking the name works too.
         control:SetHitRectInsets(-(CONTROL - LEFT - 10), 0, 0, 0)
         control:SetScript("OnClick", function()
-            saved[key] = not saved[key]
+            if not row.isOff() then saved[key] = not saved[key] end
             ns.ApplySettings()
             Page:Refresh()
         end)
         explain(control, name, tooltip)
         self.controls[key] = {row = row, button = control, show = function()
+            row:SetAlpha(row.isOff() and 0.35 or 1)
             control:SetChecked(saved[key])
         end}
     end
@@ -183,6 +184,8 @@ function Page:Build()
 
     local function byRole() return ns.db.options.colorBy == "role" end
     local function stonesOn() return ns.db.options.stones end
+    local function tradingOn() return ns.db.options.trading end
+    local function fillsTrades() return ns.model:FillsTrades() end
 
     heading("Mini icon color")
     choice("colorBy", "Color by", {{"role", "Role"}, {"share", "Share of raid"}},
@@ -200,13 +203,13 @@ function Page:Build()
         "Red and yellow are the mini icon's color. Anyone opens it whenever somebody needs one.")
     checkbox("hideInCombat", "Hide in combat")
     checkbox("warlocksOnly", "Only on warlocks",
-        "For all your characters, after a reload. When off, other classes get a read-only view.", true)
+        "For all your characters, after a reload. When off, other classes get a read-only view.", nil, true)
 
     heading("Raid and party frames")
     checkbox("stones", "Show a stone on their frame", "Marks anyone who needs a cookie.")
     if ns.isWarlock then
         choice("stoneClick", "Clicking a stone", {{"window", "Opens the window"}, {"trade", "Starts a trade"}},
-            nil, stonesOn)
+            nil, function() return stonesOn() and tradingOn() end)
     end
     choice("stoneCorner", "Stone corner", {
         {"TOPLEFT", "Top left"}, {"TOPRIGHT", "Top right"},
@@ -217,10 +220,13 @@ function Page:Build()
     -- Other classes never trade, so they don't get these.
     if ns.isWarlock then
         heading("Trading")
+        checkbox("trading", "Trade from CookieLock",
+            "When off, clicking a name does nothing and no healthstone is put in. "
+            .. "Healthstones you trade yourself still count.")
         checkbox("fillTrade", "Put the healthstone in for me",
-            "When a trade opens with someone who needs one, or might. You still press Trade.")
+            "When a trade opens with someone who needs one, or might. You still press Trade.", tradingOn)
         checkbox("groupOnly", "Only for my party or raid",
-            "Turn this off to hand cookies to anyone you trade with.")
+            "Turn this off to hand cookies to anyone you trade with.", fillsTrades)
         checkbox("ignoreWarlocks", "Ignore other warlocks",
             "They make their own. Right-click one to stop ignoring just them.")
         choice("ignoredTrade", "If an ignored player takes one", {{"stop", "Stop ignoring"}, {"keep", "Keep ignoring"}})

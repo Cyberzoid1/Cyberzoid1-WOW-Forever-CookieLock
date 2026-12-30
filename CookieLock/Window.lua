@@ -9,7 +9,7 @@ local PAD, HEADER, ROW, GAP, FOOTER = 6, 22, 18, 2, 22
 local COLUMN = 109
 local HATCH = 7             -- between the lines of an ignored row
 local MIN_COLUMNS = 2
-local EVERYONE_WIDTH, CLEAR_WIDTH, CREATE_WIDTH = 96, 38, 82
+local SHARDS_WIDTH, CREATE_WIDTH = 60, 82
 
 local ROW_LOOKS = {
     has = {0.18, 0.62, 0.22, 0.60},
@@ -20,13 +20,28 @@ local ROW_LOOKS = {
 }
 
 local STATUS_TEXT = {
-    has = "Has one", assumed = "Probably has one", needs = "Needs one",
+    has = "Has one", assumed = "Assumed to have one", needs = "Needs one",
     unsure = "Not sure", ignored = "Ignored",
 }
 
 ----------------------------------------------------------------
--- Right-click menu
+-- Right-click menus
 ----------------------------------------------------------------
+
+-- For the whole group: right-click the window anywhere but on a name.
+local function openGroupMenu(_, button)
+    if button ~= "RightButton" then return end
+    local function item(text, change)
+        return {text = text, click = function()
+            change(ns.Shown(), time())
+            ns.Refresh()
+        end}
+    end
+    ns.Menu:Open({
+        item("Set everyone to assumed", ns.Model.EveryoneHasOne),
+        item("Clear", ns.Model.Clear),
+    })
+end
 
 local function openMenu(row)
     local model, guid = ns.Shown(), row.guid
@@ -66,7 +81,7 @@ local function rowTooltip(owner, row)
     elseif owner ~= row then
         lines[2] = ns.db.clickTwice and "Click to make a stone, then click again to trade"
             or "Click to make a stone and trade it"
-    elseif not row.isSelf and ns.isWarlock then
+    elseif not row.isSelf and ns.isWarlock and ns.db.options.trading then
         lines[2] = "Click to trade"
     end
     if ns.isWarlock then lines[#lines + 1] = "Right-click to change" end
@@ -196,20 +211,28 @@ function Window:Create()
     self.count:SetPoint("RIGHT", self.collapse, "LEFT", -4, 0)
 
     frame:Hide()
-    -- Read only on other classes, so no buttons.
+    -- Read only on other classes: nothing to change, and no Soul Shards.
     if not ns.isWarlock then return end
-    self.everyone = Style.Button(frame, "Everyone has one", EVERYONE_WIDTH)
-    self.everyone:SetScript("OnClick", function()
-        ns.Shown():EveryoneHasOne(time())
-        ns.Refresh()
+    frame:SetScript("OnMouseUp", openGroupMenu)
+
+    local shards = CreateFrame("Frame", nil, frame)
+    self.shards = shards
+    shards:SetSize(SHARDS_WIDTH, 18)
+    shards:SetPoint("BOTTOMLEFT", PAD, 4)
+    shards.icon = shards:CreateTexture(nil, "ARTWORK")
+    shards.icon:SetTexture(C_Item.GetItemIconByID(ns.Game.SHARD))
+    shards.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    shards.icon:SetSize(14, 14)
+    shards.icon:SetPoint("LEFT")
+    shards.count = Style.Text(shards)
+    shards.count:SetPoint("LEFT", shards.icon, "RIGHT", 5, 0)
+    shards:EnableMouse(true)
+    -- Still drags the window and opens its menu.
+    shards:SetMouseClickEnabled(false)
+    shards:SetScript("OnEnter", function(owner)
+        Style.Tooltip(owner, "Your Soul Shards", {"Each healthstone you make uses one."})
     end)
-    self.everyone:SetPoint("BOTTOMLEFT", PAD, 4)
-    self.clear = Style.Button(frame, "Clear", CLEAR_WIDTH)
-    self.clear:SetScript("OnClick", function()
-        ns.Shown():Clear(time())
-        ns.Refresh()
-    end)
-    self.clear:SetPoint("LEFT", self.everyone, "RIGHT", GAP, 0)
+    shards:SetScript("OnLeave", function() GameTooltip:Hide() end)
 end
 
 ----------------------------------------------------------------
@@ -343,6 +366,16 @@ function Window:Refresh(summary)
     if not Style.Locked(self.frame) then
         self.frame:SetSize(PAD * 2 + columns * COLUMN + (columns - 1) * GAP,
             HEADER + tallest * (ROW + GAP) + (ns.isWarlock and FOOTER + 2 or PAD - GAP))
+    end
+
+    if self.shards then
+        local shards = ns.Game.shards
+        self.shards.count:SetText(shards or "")
+        if shards == 0 then
+            self.shards.count:SetTextColor(1, 0.31, 0.25)
+        else
+            self.shards.count:SetTextColor(1, 1, 1)
+        end
     end
 
     Style.TintStone(self.stone, summary.color)

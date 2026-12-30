@@ -36,7 +36,7 @@ local function eachUnitFrame(visit)
 end
 
 local function clickTrades()
-    return ns.isWarlock and ns.db.options.stoneClick == "trade"
+    return ns.isWarlock and ns.db.options.trading and ns.db.options.stoneClick == "trade"
 end
 
 local function createStone()

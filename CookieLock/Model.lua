@@ -17,6 +17,7 @@ Model.defaults = {
     tankColor = "red",          -- red, yellow, green
     healerColor = "red",
     damageColor = "yellow",
+    trading = true,             -- off: never opens or fills a trade
     fillTrade = true,
     groupOnly = true,
     ignoreWarlocks = true,
@@ -178,10 +179,14 @@ function Model:SetIgnored(guid, ignore)
     self.ignored[guid] = ignore and (member and member.name or true)
 end
 
+function Model:FillsTrades()
+    return self.options.trading and self.options.fillTrade
+end
+
 -- A trade with this player has opened. "give" puts a healthstone in, any other
 -- answer is why not, and nil leaves the trade alone without a word.
 function Model:TradeWith(guid)
-    if not self.options.fillTrade then return nil end
+    if not self:FillsTrades() then return nil end
     if not self.roster[guid] then return not self.options.groupOnly and "give" or nil end
     local status = self:Status(guid)
     return (status == "needs" or status == "unsure") and "give" or status
@@ -299,7 +304,8 @@ function Model:ReadSession(id, uses, deaths, now)
                 tally.used = tally.used + 1
                 if not (member and member.isSelf) then
                     if record.since <= from then
-                        record.status = "needs"
+                        -- When it was used is hidden, so date it to the start.
+                        record.status, record.since = "needs", from
                     elseif record.since <= to
                         and (not record.settled or record.since < again and again < to) then
                         record.status = "unsure"

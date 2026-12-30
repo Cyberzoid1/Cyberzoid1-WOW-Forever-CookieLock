@@ -29,18 +29,18 @@ Type `/cookie test` to try it with a made-up raid. If you use another addon that
 
 **After a pull.** The mini icon comes back with a red 2. Click it to open the window: a tank and a healer are red. Click each name and press Trade.
 
-**You're out of healthstones.** Click the red name anyway. That click makes one, and the trade opens when it's ready. Click your own name to make one for yourself.
+**You're out of healthstones.** Click the red name anyway. That click makes one, and the trade opens when it's ready. Click your own name to make one for yourself. Your Soul Shards are counted at the bottom of the window.
 
 **Someone opens a trade with you.** If they need a healthstone, it goes in by itself. If they already have one, you get a note and the trade stays empty.
 
-**Another warlock refilled someone.** CookieLock can't see that, so they stay red. Right-click their name and pick **Has one**. If the whole group is covered, **Everyone has one** marks them all at once, and **Clear** starts over.
+**Another warlock refilled someone.** CookieLock can't see that, so they stay red. Right-click their name and pick **Has one**. To change the whole group at once, right-click the window away from the names and pick **Set everyone to assumed** or **Clear**.
 
 ## Colors
 
 | Row | Meaning | Gets a healthstone in a trade |
 | --- | --- | --- |
 | Bright green | Has one | No |
-| Dark green | Probably has one | No |
+| Dark green | Assumed to have one | No |
 | Red | Needs one | Yes |
 | Pale, with ? | Not sure | Yes |
 | Gray, with lines | Ignored, such as other warlocks | No |

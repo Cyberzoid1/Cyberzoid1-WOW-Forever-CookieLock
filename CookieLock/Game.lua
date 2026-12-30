@@ -23,6 +23,8 @@ for index, itemID in ipairs({
 -- Create Healthstone, best rank first.
 local CREATE_SPELLS = {11730, 11729, 5699, 6202, 6201}
 
+Game.SHARD = 6265
+
 local RETRY_SECONDS, MAX_TRIES = 2, 60
 local TRADE_SLOTS = 6
 -- Casting takes a few seconds; after this long a planned trade is dropped.
@@ -176,8 +178,9 @@ function Game:ReadBags()
         total = total + count
     end
     ns.model:SetOwnCount(total, time())
-    if total ~= self.ownStones then ns.Refresh() end
-    self.ownStones = total
+    local shards = plain(C_Item.GetItemCount(self.SHARD)) or self.shards
+    if total ~= self.ownStones or shards ~= self.shards then ns.Refresh() end
+    self.ownStones, self.shards = total, shards
     if total > 0 then
         self:TradePlanned()
         self:FillTrade()
@@ -331,8 +334,9 @@ function Game:MustMakeFirst(guid)
         return false
     end
     if member.isSelf then return true end
+    if not ns.db.options.trading then return false end
     -- Don't spend a Soul Shard on a trade that would be left empty.
-    if ns.db.options.fillTrade and ns.model:TradeWith(guid) ~= "give" then return false end
+    if ns.model:FillsTrades() and ns.model:TradeWith(guid) ~= "give" then return false end
     return plain(UnitIsConnected(member.unit)) ~= false and self:InTradeRange(member.unit)
 end
 
@@ -414,7 +418,7 @@ function Game:TradeOpened()
     -- On another class the stone in your bags is your own.
     if not ns.isWarlock then return end
     self:AnswerTrade()
-    if trade.answered or self:Fighting() or not ns.db.options.fillTrade then return end
+    if trade.answered or self:Fighting() or not ns.model:FillsTrades() then return end
     C_Timer.After(0.5, function()
         if self.trade ~= trade or trade.closed then return end
         self:AnswerTrade()

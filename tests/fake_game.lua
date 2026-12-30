@@ -19,7 +19,7 @@ local METHODS = set([[
     SetDesaturated SetFrameLevel SetFrameStrata SetHighlightFontObject SetJustifyH SetMovable
     SetNormalFontObject SetPoint SetScale SetScript SetShown SetSize SetTexCoord SetText SetTextColor
     SetTexture SetVertexColor SetWidth SetWordWrap Show StartMoving StopMovingOrSizing
-    SetOwner AddLine AddMessage SetMotionScriptsWhileDisabled SetDisabledFontObject
+    SetMouseClickEnabled SetOwner AddLine AddMessage SetMotionScriptsWhileDisabled SetDisabledFontObject
     SetStartPoint SetEndPoint SetThickness
     SetFontObject GetStringWidth GetEffectiveScale IsMouseOver UnregisterEvent UnregisterAllEvents SetChecked SetHitRectInsets
 ]])
@@ -141,7 +141,7 @@ end
 function Fake.Start(T, raid, saved, meter, account)
     local world = {
         now = 1000, raid = raid, inRaid = true, combat = {}, lockdown = false, encounter = false,
-        far = {}, offline = {}, bags = 1, meter = meter or {}, meterOn = true, meterHidden = false,
+        far = {}, offline = {}, bags = 1, shards = 32, meter = meter or {}, meterOn = true, meterHidden = false,
         frames = {}, timers = {}, tickers = {}, printed = {}, hints = {}, trades = {},
         tradeSlots = {}, casts = {},
         -- What is in the first bag, by slot. bags is still how many stones you have.
@@ -247,7 +247,11 @@ function Fake.Start(T, raid, saved, meter, account)
             GetItemInfo = function(itemID)
                 return "Healthstone", "link", 1, 1, world.needs[itemID]
             end,
-            GetItemCount = function(itemID) return itemID == 19012 and world.bags or 0 end,
+            GetItemCount = function(itemID)
+                if itemID == 6265 then return world.shards end
+                return itemID == 19012 and world.bags or 0
+            end,
+            GetItemIconByID = function(itemID) return "icon-" .. itemID end,
             RequestLoadItemDataByID = function() end,
         },
         Enum = {

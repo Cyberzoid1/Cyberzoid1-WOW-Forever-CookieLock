@@ -79,6 +79,7 @@ function ns.ApplySettings()
 end
 
 function ns.ClickRaider(guid)
+    if not ns.db.options.trading then return end
     if ns.testModel then
         ns.testModel:Trade(guid, {stones = 1, others = 0}, "completed", time(), true)
         ns.Refresh()

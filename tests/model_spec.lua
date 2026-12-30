@@ -35,7 +35,7 @@ local function newModel(options)
     return model
 end
 
--- A raid that pressed Everyone has one at 10 seconds.
+-- A raid that was set to assumed at 10 seconds.
 local function startedModel(options)
     local model = newModel(options)
     model:EveryoneHasOne(10)
@@ -565,6 +565,17 @@ test("it is dropped in a different raid", function()
     local after, restored = reopened(saved, 105)
     equal(restored, false)
     equal(after:Status("tank"), "unsure")
+end)
+
+test("a use is dated to the start of its pull, not to when it was read", function()
+    local model = startedModel()
+    model:EveryoneHasOne(100)
+    model:PullStarted(200)
+    model:SessionSeen(1, 200)
+    model:PullEnded(260)
+    model:ReadSession(1, {tank = 900}, {}, 263)
+    equal(model:Status("tank"), "needs")
+    equal(model.players.tank.since, 200)
 end)
 
 test("a pull read before the reload isn't counted again", function()
