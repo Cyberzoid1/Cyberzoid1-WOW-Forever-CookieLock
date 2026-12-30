@@ -567,6 +567,56 @@ test("it is dropped in a different raid", function()
     equal(after:Status("tank"), "unsure")
 end)
 
+test("what you set by hand in a fight stands, whatever the meter says about before", function()
+    for _, change in ipairs({"SetStatus", "EveryoneHasOne"}) do
+        local model = startedModel()
+        model:PullStarted(100)
+        model:SessionSeen(1, 100)
+        if change == "SetStatus" then model:SetStatus("tank", "has", 150) else model:EveryoneHasOne(150) end
+        local expected = model:Status("tank")
+        model:PullEnded(200)
+        model:ReadSession(1, {tank = 900}, {}, 202)
+        equal(model:Status("tank"), expected, change)
+    end
+end)
+
+test("a new group starts over, a changed group doesn't", function()
+    local model = startedModel()
+    local function group(...)
+        local list = {members()[1]}
+        for _, guid in ipairs({...}) do
+            list[#list + 1] = {guid = guid, name = guid, group = 1, online = true, isSelf = false}
+        end
+        return list
+    end
+    model:SetRoster(group("tank", "heal", "new1"), 20)
+    equal(model:Status("tank"), "assumed", "most of them were here before")
+    equal(model:Status("new1"), "unsure")
+    model:SetRoster(group("tank", "a", "b", "c", "d"), 30)
+    equal(model:Status("tank"), "unsure", "one familiar face isn't the same group")
+end)
+
+test("someone who left is remembered for 15 minutes", function()
+    for _, minutes in ipairs({14, 16}) do
+        local model = startedModel()
+        model:SetRoster(members("tank"), 100)
+        model:SetRoster(members("tank"), 100 + 5 * MINUTES)
+        model:SetRoster(members(), 100 + minutes * MINUTES)
+        equal(model:Status("tank"), minutes < 15 and "assumed" or "unsure")
+    end
+end)
+
+test("the report lists the most used first, then who died, then names", function()
+    local model = startedModel()
+    for guid, tally in pairs({tank = {1, 0}, heal = {2, 0}, dps1 = {1, 2}, dps2 = {1, 0}}) do
+        local entry = model:Tally(guid)
+        entry.used, entry.died = tally[1], tally[2]
+    end
+    local names = {}
+    for _, row in ipairs(model:Report().rows) do names[#names + 1] = row.name end
+    equal(table.concat(names, ", "), "Tilly Marsh, Dunmore Vale, Korva Stone, Pesh Alder")
+end)
+
 test("a use is dated to the start of its pull, not to when it was read", function()
     local model = startedModel()
     model:EveryoneHasOne(100)

@@ -6,7 +6,6 @@ local unpack = table.unpack or unpack
 local Fake = assert(loadfile(T.root .. "tests/fake_game.lua"))()
 local STONE = 19012
 local NIX, SABLE, ODA = "Player-4395-7F3A1C52", "Player-4395-7F3A09C1", "Player-4395-7F3B1180"
-local EVERYONE = "Set everyone to assumed"
 
 local RAID = {
     {NIX, "Nix", "Ember", "WARLOCK", "DAMAGER", 1}, {SABLE, "Sable", "Wick", "WARLOCK", "DAMAGER", 1},
@@ -70,7 +69,33 @@ test("saying hello fills in what the other one knows", function()
     equal(status(nix, "dps"), "needs")
     equal(status(nix, "none"), "unsure", "nobody knows")
     equal(status(nix, SABLE), "has", "from their own bags")
-    equal(sable.sent[1]:match("^%d%u"), "1H")
+    local first = nix.sent[1] .. sable.sent[1]
+    equal(first:find("1H", 1, true) ~= nil, true, "whoever is first says hello")
+end)
+
+test("it works in a party, and in a dungeon finder group", function()
+    for _, where in ipairs({"PARTY", "INSTANCE_CHAT"}) do
+        local small = {RAID[1], RAID[2], RAID[3], RAID[4]}
+        local nix, sable = startAs(NIX, small), startAs(SABLE, small)
+        local channels = {}
+        for _, world in ipairs({nix, sable}) do
+            world.party, world.instanceGroup = true, where == "INSTANCE_CHAT"
+            world.fire("GROUP_ROSTER_UPDATE")
+            local send = world.env.C_ChatInfo.SendAddonMessage
+            world.env.C_ChatInfo.SendAddonMessage = function(prefix, text, channel)
+                channels[channel] = true
+                return send(prefix, text, channel)
+            end
+        end
+        local wait = connect(nix, sable)
+        wait(6)
+        give(nix, "tank")
+        wait(3)
+        equal(status(sable, "tank"), "has")
+        equal(channels[where], true)
+        channels[where] = nil
+        equal(next(channels), nil, "no other channel")
+    end
 end)
 
 test("messages are written as planned", function()
@@ -268,6 +293,39 @@ test("a refused message counts as blocked too, even if the game doesn't say so",
     equal(status(sable, "tank"), "has")
 end)
 
+test("a reply waits until the pull has been read", function()
+    -- Oda joined during the pull, so she can't know who used theirs.
+    local raid = {RAID[1], RAID[2], RAID[3]}
+    local nix, sable = startAs(NIX, raid), startAs(SABLE, raid)
+    local wait = connect(nix, sable)
+    wait(8)
+    nix.ns.model:Hear({guid = "tank", code = 2, since = nix.now - 5})
+    wait(2)
+    nix.pull(1, {tank = 900})
+    nix.fire("CHAT_MSG_ADDON", "CookieLock", "1H||7F3A09C1,5,1,0", "RAID", "Sable", "", 0, 0, "", 0)
+    local before = #nix.sent
+    nix.wait(1)
+    equal(#nix.sent, before, "not the news from before the pull")
+    nix.wait(6)
+    equal(nix.sent[before + 1]:match("^1R|tank:(%d):"), "0")
+    -- If the meter stays hidden, don't leave them waiting.
+    nix.meterHidden = true
+    nix.pull(2, {})
+    nix.fire("CHAT_MSG_ADDON", "CookieLock", "1H||7F3A09C1,5,1,0", "RAID", "Sable", "", 0, 0, "", 0)
+    before = #nix.sent
+    nix.wait(15)
+    equal(#nix.sent > before, true)
+end)
+
+test("a stone handed over in the middle of a fight isn't announced as certain", function()
+    local nix, sable, wait = pair()
+    wait(6)
+    nix.ns.model:Trade("tank", {stones = 1, others = 0}, "completed", nix.now, false)
+    wait(4)
+    equal(status(nix, "tank"), "has")
+    equal(status(sable, "tank"), "unsure")
+end)
+
 test("nothing is sent during a fight", function()
     local nix, sable, wait = pair()
     wait(6)
@@ -314,6 +372,128 @@ test("a raid of 40 takes four messages, well inside the limit", function()
     nix.wait(5)
     equal(#nix.sent, 4)
     for _, message in ipairs(nix.sent) do equal(#message <= 255, true, #message) end
+end)
+
+test("it never goes over the limit, even when everyone keeps saying hello", function()
+    local nix = startAs(NIX, bigRaid())
+    nix.ns.model:EveryoneHasOne(nix.now)
+    for _ = 1, 40 do
+        nix.fire("CHAT_MSG_ADDON", "CookieLock", "1H||7F3A09C1,5,1,0", "RAID", "Sable", "", 0, 0, "", 0)
+        nix.wait(1)
+    end
+    equal(#nix.sent > 10, true)
+    equal(nix.tooFast, nil)
+end)
+
+test("a hello in several parts gets one reply, with only what was missing", function()
+    local nix = startAs(NIX, bigRaid())
+    nix.wait(6)
+    nix.ns.model:EveryoneHasOne(nix.now)
+    nix.wait(12)
+    local parts, before = {{}, {}}, #nix.sent
+    -- Sable knows all but the last of them.
+    for index = 4, 39 do
+        local part = parts[index % 2 + 1]
+        part[#part + 1] = ("%08X:1:5"):format(0xA0000000 + index)
+    end
+    for _, part in ipairs(parts) do
+        nix.fire("CHAT_MSG_ADDON", "CookieLock", "1H|" .. table.concat(part, ",") .. "|7F3A09C1,5,1,0", "RAID",
+            "Sable", "", 0, 0, "", 0)
+    end
+    nix.wait(3)
+    equal(#nix.sent, before + 1)
+    equal(nix.sent[#nix.sent]:match("^1R|A0000028:1:%d+|7F3A1C52,") ~= nil, true, nix.sent[#nix.sent])
+end)
+
+test("what counts as news for someone else", function()
+    local isNews = startAs(NIX).ns.Model.IsNews
+    local function news(code, since, theirCode, theirSince)
+        return isNews({code = code, since = since}, theirCode and {code = theirCode, since = theirSince})
+    end
+    equal(news(0, 5), true, "they know nothing")
+    equal(news(1, 5), true)
+    equal(news(2, 5, 1, 9), true, "better than a guess")
+    equal(news(2, 9, 0, 5), true, "refilled since")
+    equal(news(2, 5, 0, 9), false, "used since")
+    equal(news(2, 9, 2, 5), false, "they know")
+    equal(news(1, 9, 0, 5), false)
+    equal(news(0, 9, 2, 5), false)
+    equal(news(0, 9, 1, 5), false)
+end)
+
+test("a warlock who leaves or goes offline is ignored again", function()
+    local nix, _, wait = pair()
+    wait(6)
+    equal(status(nix, SABLE), "has")
+    nix.offline[SABLE] = true
+    nix.fire("UNIT_CONNECTION")
+    nix.wait(2)
+    equal(status(nix, SABLE), "ignored")
+    nix.offline[SABLE] = nil
+    nix.fire("UNIT_CONNECTION")
+    wait(8)
+    equal(status(nix, SABLE), "has", "back again")
+end)
+
+test("with three warlocks, only the one who goes offline is ignored", function()
+    local raid = {RAID[1], RAID[2], {ODA, "Oda", "Fenn", "WARLOCK", "DAMAGER", 1}, RAID[3]}
+    local nix, sable, oda = startAs(NIX, raid), startAs(SABLE, raid), startAs(ODA, raid)
+    local wait = connect(nix, sable, oda)
+    wait(8)
+    nix.offline[SABLE] = true
+    nix.fire("UNIT_CONNECTION")
+    nix.wait(2)
+    equal(status(nix, SABLE), "ignored")
+    equal(status(nix, ODA), "has")
+end)
+
+test("a hello waits a moment, and says hello again after a block", function()
+    local nix, sable, wait = pair()
+    nix.wait(1)
+    equal(#nix.sent, 0, "not everyone at the same instant")
+    wait(6)
+    nix.blocked = true
+    wait(3)
+    nix.blocked = false
+    local before = #nix.sent
+    nix.wait(1)
+    equal(#nix.sent, before)
+    wait(5)
+    equal(nix.sent[before + 1]:sub(1, 2), "1H")
+    equal(status(sable, NIX), "has")
+end)
+
+test("your own used healthstone is announced once the pull is read", function()
+    local nix, sable, wait = pair()
+    wait(8)
+    nix.enterCombat()
+    nix.bags = 0
+    nix.fire("BAG_UPDATE_DELAYED")
+    nix.wait(5)
+    nix.leaveCombat()
+    local before = #nix.sent
+    nix.wait(2)
+    equal(#nix.sent, before, "still reading the pull")
+    nix.wait(8)
+    equal(#nix.sent, before + 1)
+    equal(nix.sent[#nix.sent], "1C||7F3A1C52,32,0,0")
+    equal(status(sable, NIX), "needs")
+end)
+
+test("a soulstone cooldown the game hides is simply left out", function()
+    local nix, sable, wait = pair()
+    nix.soulstone = Fake.HIDDEN
+    wait(6)
+    equal(nix.sent[1]:match(",(%d*)$"), "")
+    sable.slash("")
+    wait(1)
+    equal(rowFor(sable, NIX).soulstone.icon.shown, false)
+    nix.soulstone = {0, 0}
+    wait(3)
+    equal(rowFor(sable, NIX).soulstone.icon.shown, true)
+    nix.slash("status")
+    nix.levels[NIX] = 10
+    equal(nix.ns.Game:SoulstoneReadyAt(), nil, "too low level to have one")
 end)
 
 test("two players whose short IDs match are told apart", function()
@@ -363,6 +543,10 @@ test("the debug log writes everything down, and starts over each time", function
     equal(window.box.text:find("1C/tank:2:", 1, true) ~= nil, true)
     equal(window.box.text:find("|", 1, true), nil)
     window.box.scripts.OnEscapePressed(window.box)
+    equal(window.shown, false)
+    nix.slash("log")
+    equal(window.shown, true)
+    nix.click(window.close)
     equal(window.shown, false)
     nix.slash("status")
     for _ = 1, 4000 do nix.ns.Sync:Log("filler") end
@@ -416,6 +600,7 @@ test("three warlocks end up agreeing, whatever happens", function()
             wait(math.random(0, 2))
         end
         wait(15)
+        for _, world in ipairs(worlds) do equal(world.tooFast, nil, "too fast") end
         for index = 4, 13 do
             local guid = raid[index][1]
             equal(status(worlds[2], guid), status(worlds[1], guid), "seed " .. seed)

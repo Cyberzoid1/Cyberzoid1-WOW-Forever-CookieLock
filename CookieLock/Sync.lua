@@ -49,6 +49,9 @@ local function createLogWindow()
     local title = ns.Style.Text(window)
     title:SetPoint("TOPLEFT", 10, -9)
     title:SetText("Press Ctrl+C to copy the log, then Esc to close.")
+    window.close = CreateFrame("Button", nil, window, "UIPanelCloseButton")
+    window.close:SetPoint("TOPRIGHT", 0, 0)
+    window.close:SetScript("OnClick", function() window:Hide() end)
     local scroll = CreateFrame("ScrollFrame", nil, window, "UIPanelScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", 10, -28)
     scroll:SetPoint("BOTTOMRIGHT", -30, 10)
@@ -257,13 +260,18 @@ function Sync:Answer()
     return facts
 end
 
+-- While a pull is being read, what you know may just have become old news. So a
+-- hello or reply that is due waits for that, but not for long.
+local function isDue(at, now)
+    return at ~= nil and now >= at and (not ns.Game.scanWanted or now >= at + SCAN_PATIENCE)
+end
+
 function Sync:SendNext()
     local now, model = GetTime(), ns.model
-    -- A pull that is still being read belongs in the hello, but don't wait long.
-    if self.helloAt and now >= self.helloAt and (not ns.Game.scanWanted or now >= self.helloAt + SCAN_PATIENCE) then
+    if isDue(self.helloAt, now) then
         if self:Send("H", model:Facts()) then self.helloAt, model.news = nil, {} end
-    elseif next(self.askers) then
-        if self:Send("R", self:Answer()) then self.askers = {} end
+    elseif isDue(self.askedAt, now) then
+        if self:Send("R", self:Answer()) then self.askers, self.askedAt = {}, nil end
     elseif self.helloAt then
         return      -- it will hold everything else too
     elseif next(model.news) then
@@ -297,7 +305,7 @@ function Sync:Tick()
         self.active, self.where, self.blocked = active, nil, false
         self:Log(active and "sync on" or "sync off")
         if not active then
-            self.askers, self.told, self.helloAt = {}, nil, nil
+            self.askers, self.askedAt, self.told, self.helloAt = {}, nil, nil, nil
             ns.model:ForgetWarlocks()
         end
         ns.Refresh()
@@ -357,7 +365,7 @@ function Sync:Receive(prefix, message, where, sender)
             self:Log("  unknown player " .. who)
         end
     end
-    if kind == "H" then self.askers[from] = known end
+    if kind == "H" then self.askers[from], self.askedAt = known, self.askedAt or GetTime() end
     ns.Refresh()
 end
 

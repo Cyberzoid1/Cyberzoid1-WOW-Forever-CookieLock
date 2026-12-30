@@ -64,7 +64,9 @@ function behavior.IsProtected(self)
     return false
 end
 local function checkAllowed(self)
-    if Fake.lockdown() and self:IsProtected() then error("blocked by the game in combat", 3) end
+    -- Each copy of the addon has its own game.
+    local world = rawget(self, "world")
+    if world and world.lockdown and self:IsProtected() then error("blocked by the game in combat", 3) end
 end
 function behavior.Show(self) checkAllowed(self); self.shown = true end
 function behavior.Hide(self) checkAllowed(self); self.shown = false end
@@ -137,20 +139,19 @@ local function mayBeMissing(name)
     return name == "CookieLockDB" or name == "CookieLockAccountDB" or name:match("^Compact") or name:match("^SLASH_")
 end
 
--- raid: {guid, first, last, class, role, group}, you first.
+-- raid: {guid, first, last, class, role, group}, you first. Set world.party
+-- for a party of five instead, or start with raid.party.
 -- saved: saved data from before a reload. meter: sessions the game already has.
 -- account: what is saved for all characters together.
 function Fake.Start(T, raid, saved, meter, account)
     local world = {
-        now = 1000, raid = raid, inRaid = true, combat = {}, lockdown = false, encounter = false,
+        now = 1000, raid = raid, inRaid = true, party = raid.party, combat = {}, lockdown = false, encounter = false,
         far = {}, offline = {}, bags = 1, shards = 32, blocked = false, room = 10, sent = {}, listeners = {}, soulstone = {0, 0}, meter = meter or {}, meterOn = true, meterHidden = false,
         frames = {}, timers = {}, tickers = {}, printed = {}, hints = {}, trades = {},
         tradeSlots = {}, casts = {},
         -- What is in the first bag, by slot. bags is still how many stones you have.
         bag = {19012}, levels = {}, needs = {[19012] = 48, [5509] = 24}, spells = {[5699] = true, [6202] = true, [6201] = true},
     }
-    function Fake.lockdown() return world.lockdown end
-
     local function raider(unit)
         if unit == "player" then return raid[1] end
         if unit == "NPC" then
@@ -159,8 +160,10 @@ function Fake.Start(T, raid, saved, meter, account)
             end
             return world.tradeWith and {world.tradeWith, "Stranger", "", "MAGE"} or nil
         end
-        local index = tonumber(unit:match("^raid(%d+)$"))
-        return world.inRaid and index and raid[index] or nil
+        local kind, index = unit:match("^(%a+)(%d+)$")
+        if not world.inRaid or kind ~= (world.party and "party" or "raid") then return nil end
+        -- In a party the units leave you out.
+        return raid[tonumber(index) + (world.party and 1 or 0)]
     end
     local function field(index)
         return function(unit)
@@ -182,7 +185,7 @@ function Fake.Start(T, raid, saved, meter, account)
         CLASS_ICON_TCOORDS = {DRUID = {0, 0.25, 0, 0.25}},
         SlashCmdList = {}, UIParent = newWidget("Frame"), UIErrorsFrame = newWidget("Frame"),
         GameTooltip = newWidget("GameTooltip"), PartyFrame = {},
-        IsInRaid = function() return world.inRaid end,
+        IsInRaid = function() return world.inRaid and not world.party end,
         IsInGroup = function(kind) return world.inRaid and (kind == nil or world.instanceGroup == true) end,
         LE_PARTY_CATEGORY_INSTANCE = 2,
         IsInInstance = function() return false, "none" end,
@@ -194,7 +197,10 @@ function Fake.Start(T, raid, saved, meter, account)
             SendAddonMessage = function(prefix, text, where)
                 assert(prefix == world.prefix and #text <= 255 and where)
                 if world.blocked == true or world.refuse then return 11 end
-                if world.room < 1 then return 3 end
+                if world.room < 1 then
+                    world.tooFast = (world.tooFast or 0) + 1
+                    return 3
+                end
                 world.room = world.room - 1
                 world.sent[#world.sent + 1] = text
                 -- You get your own back too.
@@ -205,9 +211,10 @@ function Fake.Start(T, raid, saved, meter, account)
             end,
         },
         GetNumGroupMembers = function() return #raid end,
-        GetNumSubgroupMembers = function() return 0 end,
+        GetNumSubgroupMembers = function() return world.party and #raid - 1 or 0 end,
         GetRaidRosterInfo = function(index)
-            return raid[index][2], 0, raid[index][6], 60, "", "", "", true, false, nil
+            return raid[index][2], 0, raid[index][6], 60, "", "", "", true, false,
+                raid[index][1] == world.mainTank and "MAINTANK" or nil
         end,
         UnitGUID = function(unit)
             if world.namesHidden or world.partnerHidden and unit == "NPC" then return HIDDEN end
@@ -290,6 +297,7 @@ function Fake.Start(T, raid, saved, meter, account)
 
     env.CreateFrame = function(kind, _, parent, template)
         local frame = newWidget(kind, parent, template)
+        frame.world = world
         world.frames[#world.frames + 1] = frame
         if parent and parent.children then parent.children[#parent.children + 1] = frame end
         return frame

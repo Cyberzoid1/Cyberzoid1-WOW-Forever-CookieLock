@@ -932,6 +932,121 @@ test("the window shows your Soul Shards", function()
     shards.scripts.OnEnter(shards)
 end)
 
+local function party()
+    local members = raid()
+    members.party = true
+    return Fake.Start(T, members)
+end
+
+test("everything works in a party of five", function()
+    local world = party()
+    world.slash("")
+    equal(#world.ns.model.list, 5)
+    equal(rowFor(world, "me").isSelf, true)
+    press(world, EVERYONE)
+    world.pull(1, {tank = 1200})
+    world.wait(5)
+    equal(world.ns.model:Status("tank"), "needs")
+    equal(world.ns.model:Status("heal"), "assumed")
+    equal(world.ns.MiniIcon.count.text, "1")
+
+    world.env.CompactPartyFrameMember2 = world.env.CreateFrame("Button")
+    world.env.CompactPartyFrameMember2.unit = "party1"
+    world.wait(1)
+    equal(world.ns.FrameStones.stones[1].guid, "tank")
+
+    world.clickName(rowFor(world, "tank"))
+    equal(world.trades[1], "tank")
+    equal(world.openTrade("tank"), STONE)
+    world.closeTrade()
+    world.trade("tank", {STONE}, "UI_INFO_MESSAGE", "Trade complete.")
+    equal(world.ns.model:Status("tank"), "has")
+    world.wait(1)
+    equal(world.ns.FrameStones.stones[1].shown, false)
+end)
+
+test("a party that becomes a raid keeps its statuses", function()
+    local world = party()
+    press(world, EVERYONE)
+    world.party = false
+    world.fire("GROUP_ROSTER_UPDATE")
+    world.wait(1)
+    equal(world.ns.model:Status("tank"), "assumed")
+end)
+
+test("someone still loading shows up as soon as the game knows them", function()
+    for _, isParty in ipairs({true, false}) do
+        local world = isParty and party() or start()
+        local late = {"late", "Unknown", nil, "MAGE", "DAMAGER", 1}
+        table.insert(world.raid, late)
+        world.fire("GROUP_ROSTER_UPDATE")
+        world.wait(2)
+        equal(world.ns.model.roster.late, nil)
+        late[2] = "Fern"
+        world.wait(2)
+        equal(world.ns.model:Status("late"), "unsure")
+    end
+end)
+
+test("a raid's Main Tank counts as a tank", function()
+    local world = start()
+    world.mainTank = "none"
+    world.fire("GROUP_ROSTER_UPDATE")
+    world.wait(1)
+    equal(world.ns.model.roster.none.role, "TANK")
+    equal(world.ns.model.roster.dps.role, "DAMAGER")
+end)
+
+test("a trade in the middle of their fight leaves some doubt", function()
+    -- The meter says they used one in that pull, before or after the trade.
+    for _, fighting in ipairs({true, false}) do
+        local world = start()
+        press(world, EVERYONE)
+        world.meter[1] = {uses = {tank = 900}, deaths = {}}
+        world.enterCombat()
+        world.wait(5)
+        world.leaveCombat()
+        world.combat.dps, world.combat.tank = true, fighting
+        world.wait(2)
+        world.trade("tank", {STONE}, "UI_INFO_MESSAGE", "Trade complete.")
+        world.combat = {}
+        world.wait(8)
+        equal(world.ns.model:Status("tank"), fighting and "unsure" or "has")
+    end
+end)
+
+test("a meter that stays hidden is given up on after two minutes", function()
+    local world = start()
+    press(world, EVERYONE)
+    world.pull(1, {tank = 900})
+    world.meterHidden = true
+    world.wait(100)
+    equal(world.ns.Game.scanWanted, true)
+    world.wait(40)
+    equal(world.ns.Game.scanWanted, false)
+    equal(world.ns.Game.scanFailed, true)
+    world.slash("status")
+    world.meterHidden = false
+    world.pull(2, {})
+    world.wait(5)
+    equal(world.ns.model:Status("tank"), "needs", "the next pull catches up")
+end)
+
+test("the stone on a raid frame sits in the corner you picked", function()
+    local world = start()
+    world.env.CompactRaidFrame1 = world.env.CreateFrame("Button")
+    world.env.CompactRaidFrame1.unit = "raid2"
+    world.ns.model:SetStatus("tank", "needs", world.now)
+    for corner, offset in pairs({TOPLEFT = {2, -2}, TOPRIGHT = {-2, -2}, BOTTOMLEFT = {2, 2}, BOTTOMRIGHT = {-2, 2}}) do
+        world.settings.stoneCorner(corner)
+        local point = world.ns.FrameStones.stones[1].points[1]
+        equal(point[1], corner)
+        equal(point[4], offset[1], corner)
+        equal(point[5], offset[2], corner)
+    end
+    equal(world.ns.FrameStones.stones[1].mouse, true)
+end)
+
 test("the settings fit on the page WoW gives them", function()
     local world = start()
     world.openSettings()

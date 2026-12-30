@@ -220,7 +220,8 @@ function Model:Trade(guid, offer, result, now, settled)
     if not self.roster[guid] or offer.stones == 0 then return false end
     if result == "refused" and offer.others > 0 then return false end
     setStatus(self.players[guid], "has", now, settled)
-    self.news[guid] = true
+    -- In a fight they may have used it already.
+    self.news[guid] = settled or nil
     if result == "completed" and self.options.ignoredTrade == "stop" then
         self:SetIgnored(guid, false)
     end
