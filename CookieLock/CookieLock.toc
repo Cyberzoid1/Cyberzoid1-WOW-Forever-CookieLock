@@ -8,6 +8,7 @@
 ## SavedVariables: CookieLockAccountDB
 ## SavedVariablesPerCharacter: CookieLockDB
 ## X-License: MIT
+## X-Curse-Project-ID: 1922777
 ## X-Website: https://github.com/Cyberzoid1/Cyberzoid1-WOW-Forever-CookieLock
 
 Model.lua

@@ -13,5 +13,6 @@ First release.
 - Right-click a name to correct or ignore someone; other warlocks start out ignored
 - Right-click the window to set everyone to assumed, or clear them
 - Trading can be switched off
+- Sync with other warlocks who use CookieLock, with their Soul Shards and soulstone timer in the window
 - Cookie report for the session
 - Settings under Esc, Options, AddOns

@@ -11,7 +11,8 @@ Warlock healthstone tracker for World of Warcraft: Forever. See who needs a new 
 - **Tracks everyone** in your party or raid, including people you never traded with.
 - **Hands them out fast.** Click a name and the trade opens with the healthstone already in it.
 - **Stays small.** A mini icon shows how many people need one, and everything hides in combat.
-- **Stays quiet.** It never sends chat messages, and only you press Trade.
+- **Syncs with other warlocks** who use CookieLock, so you both see who has one.
+- **Stays quiet.** It never writes in chat, and only you press Trade.
 
 ## Install
 
@@ -33,14 +34,14 @@ Type `/cookie test` to try it with a made-up raid. If you use another addon that
 
 **Someone opens a trade with you.** If they need a healthstone, it goes in by itself. If they already have one, you get a note and the trade stays empty.
 
-**Another warlock refilled someone.** CookieLock can't see that, so they stay red. Right-click their name and pick **Has one**. To change the whole group at once, right-click the window away from the names and pick **Set everyone to assumed** or **Clear**.
+**Another warlock refilled someone.** If they use CookieLock too, you see it within a second or two, along with their Soul Shards and soulstone timer. If they don't, that person stays red until you right-click their name and pick **Has one**. To change the whole group at once, right-click the window away from the names and pick **Set everyone to assumed** or **Clear**.
 
 ## Colors
 
 | Row | Meaning | Gets a healthstone in a trade |
 | --- | --- | --- |
 | Bright green | Has one | No |
-| Dark green | Assumed to have one | No |
+| Dark green | Assumed: most likely has one | No |
 | Red | Needs one | Yes |
 | Pale, with ? | Not sure | Yes |
 | Gray, with lines | Ignored, such as other warlocks | No |
@@ -61,10 +62,13 @@ The mini icon shows the most important thing first:
 | `/cookie settings` | Colors, trading, raid frames, size and more |
 | `/cookie reset` | Puts the windows back where they started |
 | `/cookie status` | What WoW lets CookieLock see, for bug reports |
+| `/cookie debug` | Starts or stops a log of sync messages, for bug reports |
+| `/cookie log` | Shows that log, ready to copy |
 
 ## Good to know
 
 - Uses show up a few seconds after your whole group leaves combat. WoW hides them during a fight.
+- Sync uses hidden addon messages to your party or raid. While WoW blocks those, the window says Sync restricted. You can turn sync off in the settings.
 - It only runs on warlocks.
 
 ## Development
